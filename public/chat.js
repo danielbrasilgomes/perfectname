@@ -409,13 +409,17 @@
     thread().innerHTML = '';
     thread().classList.add('centered');
     var greeting = currentUser
-      ? 'Hey ' + getDisplayName(currentUser) + '! What do you want to create today?'
-      : "Hey! I'm the PerfectName assistant. What do you want to create today?";
-    var wrap = document.createElement('div');
-    wrap.innerHTML =
-      '<p style="margin:0 0 14px">' + greeting + '</p>' +
+      ? 'Welcome back, ' + getDisplayName(currentUser) + '. What are we naming today?'
+      : "Business names, baby names, usernames and more. Pick a tool and I'll guide you step by step.";
+    var hero = document.createElement('section');
+    hero.className = 'welcome';
+    hero.innerHTML =
+      '<span class="welcome-eyebrow">AI naming studio</span>' +
+      '<h1 class="welcome-title">Name it. <span class="grad-text">Perfectly.</span></h1>' +
+      '<p class="welcome-sub"></p>' +
       '<div class="tool-grid" id="tool-grid"></div>';
-    addBubble('assistant', wrap);
+    hero.querySelector('.welcome-sub').textContent = greeting;
+    thread().appendChild(hero);
 
     var grid = document.getElementById('tool-grid');
     Object.keys(TOOLS).forEach(function (id) {
