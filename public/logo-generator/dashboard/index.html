@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Logos & Tokens — Dashboard | PerfectName</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg"/>
+  <link rel="stylesheet" href="../../style.css"/>
+  <style>
+    .dash-wrap{max-width:960px;margin:0 auto;padding:40px 24px 80px}
+    .dash-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:40px}
+    .dash-header h1{font-family:var(--display);font-size:1.8rem;font-weight:800;letter-spacing:-.04em}
+    .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:40px}
+    @media(max-width:600px){.stats-row{grid-template-columns:1fr 1fr}}
+    .stat-card{background:var(--white);border:1.5px solid var(--mid);border-radius:var(--r);padding:20px 24px}
+    .stat-label{font-size:.72rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+    .stat-value{font-family:var(--display);font-size:1.8rem;font-weight:800;color:var(--ink)}
+    .stat-sub{font-size:.75rem;color:var(--muted);font-weight:300;margin-top:4px}
+    .section-title{font-family:var(--display);font-size:1.1rem;font-weight:700;letter-spacing:-.02em;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between}
+    .logos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-bottom:48px}
+
+    /* LOGO CARD — com watermark e bloqueio de clique direto */
+    .logo-card{background:var(--white);border:1.5px solid var(--mid);border-radius:var(--r);overflow:hidden;transition:all .2s;position:relative}
+    .logo-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+    .logo-card-img-wrap{position:relative;overflow:hidden;user-select:none}
+    .logo-card-img-wrap img{width:100%;display:block;background:var(--paper);pointer-events:none;-webkit-user-drag:none;max-height:200px;object-fit:cover}
+    /* Watermark sobre a imagem no dashboard */
+    .logo-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+    .logo-wm svg{width:85%;height:85%;opacity:.25}
+    .logo-preview-badge{position:absolute;top:8px;right:8px;font-size:.6rem;background:rgba(0,0,0,.55);color:#fff;padding:2px 8px;border-radius:100px;pointer-events:none}
+    /* Bloqueia clique direito e contexto */
+    .logo-card-img-wrap::after{content:'';position:absolute;inset:0;background:transparent;cursor:default;z-index:10}
+
+    .logo-card-info{padding:12px 14px}
+    .logo-card-date{font-size:.7rem;color:var(--muted);font-weight:300}
+    .logo-card-sector{font-size:.72rem;font-weight:500;color:var(--accent);margin-top:3px}
+    .logo-card-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+    .logo-action-btn{font-size:.72rem;font-weight:500;padding:5px 12px;border-radius:100px;border:1px solid var(--mid);cursor:pointer;background:none;color:var(--ink);transition:all .15s}
+    .logo-action-btn:hover{border-color:var(--accent);color:var(--accent)}
+    .logo-action-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+    .logo-img-expired{display:flex;align-items:center;justify-content:center;background:var(--paper);min-height:160px;color:var(--muted);font-size:.8rem;font-weight:300;flex-direction:column;gap:8px}
+    .logo-img-expired span{font-size:1.5rem}
+
+    .expires-badge{font-size:.62rem;background:#FEF3C7;color:#D97706;padding:2px 8px;border-radius:100px;font-weight:500}
+    .permanent-badge{font-size:.62rem;background:#DCFCE7;color:#16A34A;padding:2px 8px;border-radius:100px;font-weight:500}
+    .empty-state{text-align:center;padding:60px 24px;color:var(--muted)}
+    .empty-state h3{font-family:var(--display);font-size:1.1rem;font-weight:700;color:var(--ink);margin-bottom:8px}
+    .empty-state p{font-size:.85rem;font-weight:300;margin-bottom:20px}
+    .empty-cta{display:inline-block;background:var(--accent);color:#fff;font-family:var(--display);font-size:.88rem;font-weight:700;padding:12px 24px;border-radius:100px;text-decoration:none}
+    .token-cta-card{background:linear-gradient(135deg,var(--accent),#7C3AED);border-radius:16px;padding:28px 32px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:40px}
+    .token-cta-card h3{font-family:var(--display);font-size:1.1rem;font-weight:800;margin-bottom:4px}
+    .token-cta-card p{font-size:.83rem;opacity:.85;font-weight:300;margin:0}
+    .buy-btn{background:#fff;color:var(--accent);font-family:var(--display);font-size:.88rem;font-weight:700;padding:10px 22px;border-radius:100px;text-decoration:none;white-space:nowrap}
+    .logout-btn{font-size:.8rem;color:var(--muted);background:none;border:none;cursor:pointer;padding:6px 0}
+    .logout-btn:hover{color:var(--ink)}
+    .success-banner{background:#DCFCE7;border:1.5px solid #86EFAC;border-radius:var(--r);padding:14px 20px;font-size:.88rem;color:#16A34A;font-weight:500;margin-bottom:24px;display:none}
+    .success-banner.show{display:block}
+
+  </style>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-8LSS970N6C"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-8LSS970N6C');
+  </script>
+</head>
+<body>
+<nav><div class="nav-inner">
+  <a class="logo" href="../../index.html">Perfect<span>Name</span></a>
+  <div class="nav-links">
+    <a href="../../index.html">All Tools</a>
+    <a href="../index.html">Logo Generator</a>
+    <a href="index.html" style="color:var(--accent);font-weight:500">My Logos</a>
+  </div>
+</div></nav>
+
+<div id="not-logged-in" style="display:none;text-align:center;padding:80px 24px">
+  <h2 style="font-family:var(--display);font-size:1.5rem;font-weight:800;margin-bottom:12px">Sign in to view your logos</h2>
+  <p style="color:var(--muted);font-weight:300;margin-bottom:24px">Access your generated logos and token balance.</p>
+  <a href="../index.html" style="display:inline-block;background:var(--accent);color:#fff;font-family:var(--display);font-size:.9rem;font-weight:700;padding:12px 28px;border-radius:100px;text-decoration:none">Go to Logo Generator →</a>
+</div>
+
+<div class="dash-wrap" id="dashboard" style="display:none">
+  <div class="success-banner" id="success-banner">
+    🎉 Payment successful! Your tokens have been added to your account.
+  </div>
+  <div class="dash-header">
+    <div>
+      <h1>My Logos</h1>
+      <p style="color:var(--muted);font-size:.85rem;font-weight:300;margin-top:4px" id="user-email"></p>
+    </div>
+    <button class="logout-btn" onclick="logout()">Sign out</button>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Tokens available</div>
+      <div class="stat-value" id="stat-tokens">—</div>
+      <div class="stat-sub">1 token = 1 generation</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Logos generated</div>
+      <div class="stat-value" id="stat-logos">—</div>
+      <div class="stat-sub">total across all sessions</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Member since</div>
+      <div class="stat-value" id="stat-since" style="font-size:1.2rem">—</div>
+      <div class="stat-sub">PerfectName account</div>
+    </div>
+  </div>
+  <div class="token-cta-card" id="token-cta" style="display:none">
+    <div>
+      <h3>Running low on tokens?</h3>
+      <p>Get 35 more tokens for just $24.90 — that's $0.71 per logo generation.</p>
+    </div>
+    <a href="../pricing/index.html" class="buy-btn">Buy tokens →</a>
+  </div>
+  <div class="section-title">
+    <span>Your generated logos</span>
+    <a href="../index.html" style="font-size:.82rem;color:var(--accent);font-weight:500;text-decoration:none">+ Generate new →</a>
+  </div>
+  <div class="logos-grid" id="logos-grid">
+    <div class="empty-state">
+      <h3>No logos yet</h3>
+      <p>Generate your first logo — it only takes seconds.</p>
+      <a href="../index.html" class="empty-cta">Generate a logo →</a>
+    </div>
+  </div>
+</div>
+
+<footer><div class="footer-inner">
+  <span>© 2026 PerfectName · perfectname.net</span>
+  <div class="footer-links">
+    <a href="../../terms.html">Terms</a>
+    <a href="../../privacy.html">Privacy</a>
+  </div>
+</div></footer>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+let sb = null;
+let currentUser = null;
+
+async function initSb() {
+  if (sb) return sb;
+  const res = await fetch('/api/get-config');
+  const cfg = await res.json();
+  sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  const { data: { session } } = await sb.auth.getSession();
+  currentUser = session?.user || null;
+  sb.auth.onAuthStateChange((event, session) => {
+    currentUser = session?.user || null;
+  });
+  return sb;
+}
+
+// Values from the database are rendered as text, never as raw HTML.
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function startDashboard() {
+  await initSb();
+  if (currentUser) {
+    document.getElementById('not-logged-in').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    await loadDashboard(currentUser);
+  } else {
+    document.getElementById('not-logged-in').style.display = 'block';
+    document.getElementById('dashboard').style.display = 'none';
+  }
+}
+window.addEventListener('load', startDashboard);
+
+const params = new URLSearchParams(window.location.search);
+if (params.get('payment') === 'success') {
+  document.getElementById('success-banner').classList.add('show');
+}
+
+async function loadDashboard(user) {
+  document.getElementById('user-email').textContent = user.email;
+  const { data: profile } = await sb.from('profiles')
+    .select('tokens_balance, tokens_total_purchased, created_at')
+    .eq('id', user.id).single();
+  if (profile) {
+    document.getElementById('stat-tokens').textContent = profile.tokens_balance ?? 0;
+    const since = new Date(profile.created_at);
+    document.getElementById('stat-since').textContent = since.toLocaleDateString('en', { month: 'short', year: 'numeric' });
+    if ((profile.tokens_balance ?? 0) <= 2) {
+      document.getElementById('token-cta').style.display = 'flex';
+    }
+  }
+  const { data: logos } = await sb.from('logos')
+    .select('*').eq('user_id', user.id)
+    .order('created_at', { ascending: false }).limit(50);
+  document.getElementById('stat-logos').textContent = logos?.length ?? 0;
+  if (logos && logos.length > 0) {
+    const grid = document.getElementById('logos-grid');
+    grid.innerHTML = '';
+    logos.forEach(logo => {
+      const urls = logo.image_urls || [];
+      if (!urls.length) return;
+      const expires = logo.expires_at ? new Date(logo.expires_at) : null;
+      const isExpired = expires && expires < new Date();
+      const isPermanent = logo.permanent_storage;
+      const expBadge = isPermanent
+        ? '<span class="permanent-badge">Forever</span>'
+        : expires
+          ? `<span class="expires-badge">Expires ${expires.toLocaleDateString('en', { month: 'short', day: 'numeric' })}</span>`
+          : '';
+      const dateStr = new Date(logo.created_at).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+      const sectorStr = esc((logo.sector || 'General') + (logo.style ? ' · ' + logo.style : ''));
+
+      urls.forEach((imgUrl, idx) => {
+        const card = document.createElement('div');
+        card.className = 'logo-card';
+        const actions = isExpired
+          ? `<button class="logo-action-btn" onclick="window.location.href='../pricing/index.html'">Regenerate</button>`
+          : `<button class="logo-action-btn primary" data-url="${esc(imgUrl)}" data-variant="${idx + 1}">Download</button>`;
+        card.innerHTML = `
+          <div class="logo-card-img-wrap" oncontextmenu="return false" ondragstart="return false">
+            <img src="${esc(imgUrl)}" alt="Variant ${idx + 1}" loading="lazy"
+              style="${isExpired ? 'opacity:.4;filter:grayscale(1)' : ''}"
+              oncontextmenu="return false" ondragstart="return false"/>
+            <div class="logo-wm">
+              <svg viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">
+                <text x="50%" y="45" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="bold" fill="#374151" transform="rotate(-25,100,40)">PerfectName</text>
+                <text x="50%" y="62" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" transform="rotate(-25,100,40)">perfectname.net</text>
+              </svg>
+            </div>
+            <span class="logo-preview-badge">Variant ${idx + 1}</span>
+          </div>
+          <div class="logo-card-info">
+            <div class="logo-card-date">${dateStr}</div>
+            <div class="logo-card-sector">${sectorStr}</div>
+            <div style="margin-top:6px">${expBadge}</div>
+            <div class="logo-card-actions">${actions}</div>
+          </div>`;
+        const dl = card.querySelector('[data-url]');
+        if (dl) dl.addEventListener('click', () => directDownload(dl.dataset.url, Number(dl.dataset.variant)));
+        grid.appendChild(card);
+      });
+    });;
+  }
+
+  // Bloqueia clique direito globalmente nas imagens
+  document.addEventListener('contextmenu', e => {
+    if (e.target.tagName === 'IMG') e.preventDefault();
+  });
+}
+
+
+
+
+
+function directDownload(url, variantNum) {
+  fetch(url)
+    .then(r => r.blob())
+    .then(blob => {
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'perfectname-logo-v' + variantNum + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    })
+    .catch(() => alert('Download failed. Please try again.'));
+}
+
+async function logout() {
+  if (!sb) await initSb();
+  await sb.auth.signOut();
+  window.location.href = '../index.html';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Logo Generator Pricing — Tokens | PerfectName</title>
+  <meta name="description" content="Buy tokens to generate professional AI logos on PerfectName. Starting from $12.90 for 10 generations."/>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg"/>
+  <link rel="stylesheet" href="../../style.css"/>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-617508563"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-617508563');gtag('config','G-8LSS970N6C');</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .pricing-wrap{max-width:960px;margin:0 auto;padding:56px 24px 80px}
+    .pricing-hero{text-align:center;margin-bottom:56px}
+    .pricing-hero h1{font-family:var(--display);font-size:clamp(2rem,4vw,3rem);font-weight:800;letter-spacing:-.04em;margin-bottom:12px}
+    .pricing-hero p{font-size:1rem;color:var(--muted);font-weight:300}
+    .plans-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:48px}
+    @media(max-width:680px){.plans-grid{grid-template-columns:1fr}}
+    .plan-card{background:var(--white);border:1.5px solid var(--mid);border-radius:20px;padding:32px 28px;display:flex;flex-direction:column;gap:16px;position:relative;transition:all .2s}
+    .plan-card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 12px 40px rgba(79,70,229,.1)}
+    .plan-card.popular{border-color:var(--accent);box-shadow:0 8px 32px rgba(79,70,229,.12)}
+    .popular-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 14px;border-radius:100px;white-space:nowrap}
+    .plan-name{font-family:var(--display);font-size:.85rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+    .plan-tokens{font-family:var(--display);font-size:2.2rem;font-weight:800;letter-spacing:-.04em;color:var(--ink)}
+    .plan-tokens span{font-size:.9rem;font-weight:400;color:var(--muted)}
+    .plan-price{font-family:var(--display);font-size:1.8rem;font-weight:800;color:var(--ink)}
+    .plan-price .cents{font-size:1rem;font-weight:400;color:var(--muted)}
+    .plan-per{font-size:.78rem;color:var(--muted);font-weight:300;margin-top:-10px}
+    .plan-divider{height:1px;background:var(--mid)}
+    .plan-features{display:flex;flex-direction:column;gap:8px;flex:1}
+    .plan-feature{font-size:.83rem;color:var(--ink);font-weight:300;display:flex;align-items:center;gap:8px}
+    .plan-feature::before{content:"✓";color:var(--accent);font-weight:700;flex-shrink:0}
+    .plan-storage{background:rgba(79,70,229,.06);border:1px solid rgba(79,70,229,.15);border-radius:var(--r);padding:12px 14px;margin-top:4px}
+    .plan-storage label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.83rem;font-weight:400}
+    .plan-storage input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;cursor:pointer}
+    .plan-storage .storage-price{font-size:.78rem;color:var(--accent);font-weight:600;margin-left:auto}
+    .plan-btn{width:100%;padding:14px;border:none;border-radius:var(--r);font-family:var(--display);font-size:.95rem;font-weight:700;cursor:pointer;transition:all .2s;margin-top:auto}
+    .plan-btn.primary{background:var(--accent);color:#fff}
+    .plan-btn.primary:hover{background:var(--accent-h)}
+    .plan-btn.secondary{background:var(--paper);color:var(--ink);border:1.5px solid var(--mid)}
+    .plan-btn:disabled,.free-btn:disabled{opacity:.55;cursor:not-allowed}
+    .soon-banner{background:rgba(79,70,229,.08);border:1px solid rgba(79,70,229,.25);border-radius:14px;padding:14px 18px;margin:0 auto 28px;max-width:720px;text-align:center;font-size:.92rem}
+    .plan-btn.secondary:hover{border-color:var(--accent);color:var(--accent)}
+    .free-banner{background:var(--paper);border:1.5px solid var(--mid);border-radius:16px;padding:24px 32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:32px}
+    .free-banner h3{font-family:var(--display);font-size:1rem;font-weight:700;margin-bottom:4px}
+    .free-banner p{font-size:.83rem;color:var(--muted);font-weight:300;margin:0}
+    .free-btn{background:var(--accent);color:#fff;padding:10px 22px;border-radius:100px;font-family:var(--display);font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;border:none}
+    .free-btn:hover{background:var(--accent-h)}
+    .guarantee{text-align:center;font-size:.83rem;color:var(--muted);font-weight:300;margin-top:32px}
+    .guarantee strong{color:var(--ink);font-weight:500}
+    .loading-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center}
+    .loading-overlay.show{display:flex}
+    .loading-box{background:var(--white);border-radius:16px;padding:40px;text-align:center}
+    .loading-box p{font-size:.9rem;color:var(--muted);margin-top:14px;font-weight:300}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* AUTH MODAL */
+    .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.show{display:flex}
+    .modal-box{background:var(--white);border-radius:20px;padding:40px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.15);text-align:center}
+    .modal-box h2{font-family:var(--display);font-size:1.4rem;font-weight:800;letter-spacing:-.03em;margin-bottom:8px}
+    .modal-box p{font-size:.88rem;color:var(--muted);font-weight:300;margin-bottom:24px}
+    .modal-close{float:right;background:none;border:none;font-size:1.2rem;cursor:pointer;color:var(--muted);margin-top:-8px}
+    .google-btn{width:100%;padding:14px 20px;background:#fff;color:#3c4043;border:1.5px solid #dadce0;border-radius:var(--r);font-family:var(--body);font-size:.95rem;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:12px}
+    .google-btn:hover{background:#f8f9fa}
+    .google-btn svg{width:20px;height:20px;flex-shrink:0}
+    .modal-divider{display:flex;align-items:center;gap:10px;margin:12px 0;color:var(--muted);font-size:.78rem}
+    .modal-divider::before,.modal-divider::after{content:'';flex:1;height:1px;background:var(--mid)}
+    .email-input{width:100%;padding:12px 14px;border:1.5px solid var(--mid);border-radius:var(--r);font-family:var(--body);font-size:.9rem;outline:none;margin-bottom:8px;box-sizing:border-box}
+    .email-input:focus{border-color:var(--accent)}
+    .email-btn{width:100%;padding:13px;background:var(--ink);color:#fff;border:none;border-radius:var(--r);font-family:var(--display);font-size:.9rem;font-weight:700;cursor:pointer;margin-bottom:8px}
+    .email-btn:hover{opacity:.85}
+    .modal-toggle{font-size:.78rem;color:var(--muted);background:none;border:none;cursor:pointer;text-decoration:underline;display:block;margin:0 auto}
+    .modal-note{font-size:.72rem;color:var(--muted);margin-top:16px;font-weight:300}
+    .modal-msg{font-size:.82rem;margin-top:10px;padding:10px;border-radius:8px;display:none}
+    .modal-msg.success{background:#DCFCE7;color:#16A34A;display:block}
+    .modal-msg.error{background:#FFF1F0;color:#DC2626;display:block}
+
+    /* "My Logos" nav link */
+    .nav-my-logos{font-size:.82rem;font-weight:500;color:var(--muted);text-decoration:none;transition:color .2s}
+    .nav-my-logos:hover{color:var(--ink)}
+    .nav-my-logos.logged-in{color:var(--accent);font-weight:600}
+  </style>
+</head>
+<body>
+<nav><div class="nav-inner">
+  <a class="logo" href="../../index.html">Perfect<span>Name</span></a>
+  <div class="nav-links">
+    <a href="../../index.html">All Tools</a>
+    <a href="../index.html">Logo Generator</a>
+    <!-- Opens the login modal when signed out -->
+    <a href="#" class="nav-my-logos" id="nav-my-logos-btn" onclick="handleMyLogosClick(event)">My Logos</a>
+  </div>
+</div></nav>
+
+<div class="pricing-wrap">
+  <div class="pricing-hero">
+    <h1>Get more logo tokens</h1>
+    <p>Each token = 1 generation with up to 3 logo variations. No subscription, pay what you need.</p>
+  </div>
+
+  <!-- Free banner: opens the signup/login modal -->
+  <div class="free-banner">
+    <div>
+      <h3>🎁 Haven't tried yet? Start free</h3>
+      <p>Create a free account and get 3 tokens instantly — no credit card needed.</p>
+    </div>
+    <button class="free-btn" onclick="openAuthModal('signup')">Try free →</button>
+  </div>
+
+  <div class="plans-grid">
+    <!-- STARTER -->
+    <div class="plan-card">
+      <div class="plan-name">Starter</div>
+      <div class="plan-tokens">10 <span>tokens</span></div>
+      <div class="plan-price">$12<span class="cents">.90</span></div>
+      <div class="plan-per">$1.29 per logo generation</div>
+      <div class="plan-divider"></div>
+      <div class="plan-features">
+        <div class="plan-feature">Up to 3 logo variants per token</div>
+        <div class="plan-feature">PNG high resolution download</div>
+        <div class="plan-feature">All styles and sectors</div>
+        <div class="plan-feature">Logos stored for 3 days</div>
+      </div>
+      <div class="plan-storage">
+        <label>
+          <input type="checkbox" class="storage-check" data-plan="starter"/>
+          Keep logos forever
+          <span class="storage-price">+$3.00</span>
+        </label>
+      </div>
+      <button class="plan-btn secondary" onclick="checkout('starter')">Buy Starter</button>
+    </div>
+
+    <!-- CREATOR -->
+    <div class="plan-card popular">
+      <div class="popular-badge">Most popular</div>
+      <div class="plan-name">Creator</div>
+      <div class="plan-tokens">35 <span>tokens</span></div>
+      <div class="plan-price">$24<span class="cents">.90</span></div>
+      <div class="plan-per">$0.71 per logo generation</div>
+      <div class="plan-divider"></div>
+      <div class="plan-features">
+        <div class="plan-feature">Up to 3 logo variants per token</div>
+        <div class="plan-feature">PNG + SVG vector download</div>
+        <div class="plan-feature">All styles and sectors</div>
+        <div class="plan-feature">Logos stored for 30 days</div>
+        <div class="plan-feature">Priority generation queue</div>
+      </div>
+      <div class="plan-storage">
+        <label>
+          <input type="checkbox" class="storage-check" data-plan="creator"/>
+          Keep logos forever
+          <span class="storage-price">+$3.00</span>
+        </label>
+      </div>
+      <button class="plan-btn primary" onclick="checkout('creator')">Buy Creator</button>
+    </div>
+
+    <!-- ENTERPRISE -->
+    <div class="plan-card">
+      <div class="plan-name">Enterprise</div>
+      <div class="plan-tokens">80 <span>tokens</span></div>
+      <div class="plan-price">$49<span class="cents">.90</span></div>
+      <div class="plan-per">$0.62 per logo generation</div>
+      <div class="plan-divider"></div>
+      <div class="plan-features">
+        <div class="plan-feature">Up to 3 logo variants per token</div>
+        <div class="plan-feature">PNG + SVG + EPS download</div>
+        <div class="plan-feature">All styles and sectors</div>
+        <div class="plan-feature">Logos stored for 90 days</div>
+        <div class="plan-feature">Priority generation queue</div>
+        <div class="plan-feature">Brand Kit PDF included</div>
+      </div>
+      <div class="plan-storage">
+        <label>
+          <input type="checkbox" class="storage-check" data-plan="enterprise"/>
+          Keep logos forever
+          <span class="storage-price">+$3.00</span>
+        </label>
+      </div>
+      <button class="plan-btn secondary" onclick="checkout('enterprise')">Buy Enterprise</button>
+    </div>
+  </div>
+
+  <p class="guarantee">
+    <strong>Secure checkout powered by Stripe.</strong> Your payment is encrypted and protected.
+    Tokens never expire once purchased.
+  </p>
+</div>
+
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-box">
+    <div style="width:36px;height:36px;border:3px solid var(--mid);border-top-color:var(--accent);border-radius:50%;margin:0 auto;animation:spin .8s linear infinite"></div>
+    <p>Redirecting to secure checkout...</p>
+  </div>
+</div>
+
+<footer><div class="footer-inner">
+  <span>© 2026 PerfectName · perfectname.net</span>
+  <div class="footer-links">
+    <a href="../../about.html">About Us</a>
+    <a href="../../terms.html">Terms</a>
+    <a href="../../privacy.html">Privacy</a>
+  </div>
+</div></footer>
+
+<!-- AUTH MODAL — Sign up / Sign in -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeAuthModal()">✕</button>
+    <h2 id="modal-title">Create your free account</h2>
+    <p id="modal-subtitle">Get 3 free tokens instantly — no credit card needed.</p>
+
+    <!-- Google -->
+    <button class="google-btn" onclick="signInWithGoogle()">
+      <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        <path fill="none" d="M0 0h48v48H0z"/>
+      </svg>
+      Continue with Google
+    </button>
+
+    <div class="modal-divider">or</div>
+
+    <!-- Email -->
+    <input type="email" class="email-input" id="auth-email" placeholder="your@email.com"/>
+    <button class="email-btn" id="email-btn" onclick="handleEmailAuth()">Create account with email</button>
+    <button class="modal-toggle" id="modal-toggle" onclick="toggleAuthMode()">Already have an account? Sign in</button>
+    <div class="modal-msg" id="modal-msg"></div>
+    <p class="modal-note">By signing in you agree to our <a href="../../terms.html" style="color:var(--accent)">Terms</a> and <a href="../../privacy.html" style="color:var(--accent)">Privacy Policy</a>.</p>
+  </div>
+</div>
+
+<script>
+let sb = null;
+let currentUser = null;
+let authMode = 'signup'; // 'signup' or 'signin'
+let pendingPlan = null;
+let logoEnabled = false;
+
+// While the logo generator is switched off on the server, the plans stay
+// visible but cannot be bought.
+function applyLogoAvailability() {
+  if (logoEnabled) return;
+  const hero = document.querySelector('.pricing-hero');
+  if (hero && !document.getElementById('soon-banner')) {
+    const b = document.createElement('div');
+    b.id = 'soon-banner';
+    b.className = 'soon-banner';
+    b.innerHTML = '<strong>Soon…</strong> The logo generator is being upgraded. Purchases are paused for now.';
+    hero.after(b);
+  }
+  document.querySelectorAll('.plan-btn, .free-btn').forEach((btn) => {
+    btn.disabled = true;
+    btn.textContent = 'Soon…';
+  });
+}
+
+async function initSb() {
+  if (sb) return sb;
+  const res = await fetch('/api/get-config');
+  const cfg = await res.json();
+  logoEnabled = !!cfg.logoEnabled;
+  applyLogoAvailability();
+  sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  const { data: { session } } = await sb.auth.getSession();
+  currentUser = session?.user || null;
+  updateNavState();
+  sb.auth.onAuthStateChange((event, session) => {
+    currentUser = session?.user || null;
+    updateNavState();
+    if (currentUser) {
+      closeAuthModal();
+      if (pendingPlan) { const p = pendingPlan; pendingPlan = null; doCheckout(p); }
+    }
+  });
+  return sb;
+}
+
+function updateNavState() {
+  const btn = document.getElementById('nav-my-logos-btn');
+  if (!btn) return;
+  if (currentUser) {
+    btn.href = '../dashboard/index.html';
+    btn.classList.add('logged-in');
+    btn.onclick = null;
+    btn.textContent = 'My Logos';
+  } else {
+    btn.href = '#';
+    btn.classList.remove('logged-in');
+    btn.onclick = (e) => handleMyLogosClick(e);
+  }
+}
+
+function handleMyLogosClick(e) {
+  e.preventDefault();
+  openAuthModal('signin');
+}
+
+window.addEventListener('load', initSb);
+
+// Auth Modal
+function openAuthModal(mode) {
+  authMode = mode;
+  updateModalText();
+  document.getElementById('auth-modal').classList.add('show');
+  document.getElementById('modal-msg').className = 'modal-msg';
+  document.getElementById('modal-msg').textContent = '';
+}
+
+function closeAuthModal() {
+  document.getElementById('auth-modal').classList.remove('show');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('auth-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeAuthModal();
+  });
+});
+
+function updateModalText() {
+  if (authMode === 'signup') {
+    document.getElementById('modal-title').textContent = 'Create your free account';
+    document.getElementById('modal-subtitle').textContent = 'Get 3 free tokens instantly — no credit card needed.';
+    document.getElementById('email-btn').textContent = 'Create account with email';
+    document.getElementById('modal-toggle').textContent = 'Already have an account? Sign in';
+  } else {
+    document.getElementById('modal-title').textContent = 'Sign in to your account';
+    document.getElementById('modal-subtitle').textContent = 'Access your logos and tokens.';
+    document.getElementById('email-btn').textContent = 'Sign in with email (magic link)';
+    document.getElementById('modal-toggle').textContent = "Don't have an account? Sign up free";
+  }
+}
+
+function toggleAuthMode() {
+  authMode = authMode === 'signup' ? 'signin' : 'signup';
+  updateModalText();
+  document.getElementById('modal-msg').className = 'modal-msg';
+}
+
+async function signInWithGoogle() {
+  await initSb();
+  sessionStorage.setItem('pn_pricing_redirect', '1');
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: 'https://perfectname.net/logo-generator/pricing',
+      queryParams: { prompt: 'select_account' }
+    }
+  });
+  if (error) showModalMsg('Error: ' + error.message, 'error');
+}
+
+async function handleEmailAuth() {
+  await initSb();
+  const email = document.getElementById('auth-email').value.trim();
+  if (!email) { showModalMsg('Please enter your email.', 'error'); return; }
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: 'https://perfectname.net/logo-generator/pricing' }
+  });
+  if (error) {
+    showModalMsg('Error: ' + error.message, 'error');
+  } else {
+    showModalMsg('✓ Magic link sent! Check your email to continue.', 'success');
+  }
+}
+
+function showModalMsg(msg, type) {
+  const el = document.getElementById('modal-msg');
+  el.textContent = msg;
+  el.className = 'modal-msg ' + type;
+}
+
+// Checkout
+async function checkout(plan) {
+  await initSb();
+  if (!logoEnabled) return;
+  if (!currentUser) {
+    pendingPlan = plan;
+    openAuthModal('signup');
+    return;
+  }
+  doCheckout(plan);
+}
+
+async function doCheckout(plan) {
+  const storageCheck = document.querySelector(`.storage-check[data-plan="${plan}"]`);
+  const permanentStorage = storageCheck?.checked || false;
+  document.getElementById('loading-overlay').classList.add('show');
+  try {
+    // The server identifies the user from this token (never from the body).
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch('/api/create-checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (session ? session.access_token : '') },
+      body: JSON.stringify({ plan, permanentStorage })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.url) {
+      alert(data.error || 'Checkout error. Please try again.');
+      document.getElementById('loading-overlay').classList.remove('show');
+      return;
+    }
+    window.location.href = data.url;
+  } catch(e) {
+    alert('Connection error. Please try again.');
+    document.getElementById('loading-overlay').classList.remove('show');
+  }
+}
+
+initSb().catch(() => applyLogoAvailability());
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "perfectname",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PerfectName — AI name & logo generator (static site + Netlify Functions + Supabase)",
+  "scripts": {
+    "test": "node --test tests/",
+    "check": "node scripts/check.js",
+    "secrets:scan": "node scripts/scan-secrets.js",
+    "test:sql": "node tests/sql/migration.check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

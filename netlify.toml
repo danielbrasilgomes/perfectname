@@ -1,0 +1,90 @@
+# Only public/ is published as the website. Docs, SQL migrations, tests and
+# the functions' source code are NOT served to visitors.
+[build]
+  publish = "public"
+  functions = "functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[plugins]]
+  package = "@netlify/plugin-functions-install-core"
+
+# Jimp's bitmap fonts (used for the logo watermark text) are plain data
+# files (.fnt/.png) loaded via fs paths at runtime, not through require() —
+# Netlify's function bundler only auto-detects JS require()/import chains,
+# so without this the font files silently get left out of the deployed
+# function and Jimp fails with ENOENT the first time it tries to print text.
+[functions."generate-logo-background"]
+  included_files = ["functions/node_modules/@jimp/plugin-print/fonts/**"]
+
+# Security headers for every page.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+
+[[headers]]
+  for = "/ads.txt"
+  [headers.values]
+    Content-Type = "text/plain"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+# Standalone tool URLs redirect to the chat homepage.
+# 301s preserve bookmarked/shared links and deep-link straight into
+# the right guided flow via ?tool=... (see chat.js boot logic).
+[[redirects]]
+  from = "/business-name-generator.html"
+  to = "/?tool=business"
+  status = 301
+
+[[redirects]]
+  from = "/baby-name-generator.html"
+  to = "/?tool=baby"
+  status = 301
+
+[[redirects]]
+  from = "/project-name-generator.html"
+  to = "/?tool=project"
+  status = 301
+
+[[redirects]]
+  from = "/username-generator.html"
+  to = "/?tool=username"
+  status = 301
+
+[[redirects]]
+  from = "/password-generator.html"
+  to = "/?tool=password"
+  status = 301
+
+[[redirects]]
+  from = "/logo-generator"
+  to = "/?tool=logo"
+  status = 301
+
+[[redirects]]
+  from = "/logo-generator/index.html"
+  to = "/?tool=logo"
+  status = 301
+
+# Dashboard and Pricing stay as their own pages (account/billing screens,
+# not part of the guided-chat generation experience).
+[[redirects]]
+  from = "/dashboard"
+  to = "/logo-generator/dashboard/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/pricing"
+  to = "/logo-generator/pricing/index.html"
+  status = 200

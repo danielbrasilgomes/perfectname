@@ -1,0 +1,29 @@
+// POST /api/generate-names  { tool, answers, lang }
+// First batch of names for the 4 AI name tools (business, baby, project,
+// username). Only structured answers are accepted; the prompt is built here.
+const { withHandler, json, parseJsonBody } = require('./_lib/http');
+const { parseOr400 } = require('./_lib/validate');
+const rateLimit = require('./_lib/rateLimit');
+const { complete, MODELS } = require('./_lib/anthropic');
+const { SCHEMAS, TOOLS, LANGS, buildFirstRequest, parseNames } = require('./_lib/naming');
+const { HttpError } = require('./_lib/http');
+
+exports.handler = withHandler(['POST'], async (event) => {
+  const body = parseJsonBody(event, 8 * 1024);
+  if (!TOOLS.includes(body.tool)) throw new HttpError(400, 'Unknown tool.');
+  const lang = LANGS.includes(body.lang) ? body.lang : 'en';
+  const answers = parseOr400(SCHEMAS[body.tool], body.answers);
+
+  // Free tool, no login: limit per IP and a global daily ceiling so a bot
+  // can't run up the AI bill.
+  await rateLimit.byIp(event, 'names', 15, 600);
+  await rateLimit.byIp(event, 'names-day', 80, 86400);
+  await rateLimit.hitGlobal('names-global-day', Number(process.env.AI_GLOBAL_DAILY_CAP || 3000), 86400);
+
+  const req = buildFirstRequest(body.tool, answers, lang);
+  const text = await complete({ model: MODELS.names(), system: req.system, user: req.user, maxTokens: 2000 });
+  const names = parseNames(body.tool, text);
+  if (!names.length) throw new HttpError(502, 'Could not generate names right now. Please try again.');
+
+  return json(event, 200, { names });
+});

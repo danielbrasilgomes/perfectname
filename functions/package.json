@@ -1,0 +1,12 @@
+{
+  "name": "perfectname",
+  "version": "1.0.0",
+  "description": "PerfectName - AI Name & Logo Generator",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@netlify/functions": "^2.8.1",
+    "@supabase/supabase-js": "^2.39.0",
+    "jimp": "^0.22.12",
+    "zod": "^3.25.76"
+  }
+}
