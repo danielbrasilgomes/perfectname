@@ -24,7 +24,7 @@ Depois do primeiro resultado, a conversa continua: "mais curtos", "mais divertid
 
 ```mermaid
 flowchart LR
-  B[Navegador<br/>HTML + JS puro] -->|respostas estruturadas<br/>+ token de login| F[Netlify Functions<br/>Node 20]
+  B[Navegador<br/>HTML + JS puro] -->|respostas estruturadas<br/>+ token de login| F[Netlify Functions<br/>Node 22]
   B -->|login, histórico<br/>chave pública + RLS| S[(Supabase<br/>Postgres + Auth + Storage)]
   F -->|prompt montado no servidor| C[Claude API<br/>Anthropic]
   F -->|prompt do logo| I[Ideogram API]
@@ -76,7 +76,7 @@ docs/                   arquitetura, segurança e deploy
 
 ## Rodando localmente
 
-Pré-requisitos: Node 20+, [Netlify CLI](https://docs.netlify.com/cli/get-started/) e um projeto Supabase.
+Pré-requisitos: Node 22+, [Netlify CLI](https://docs.netlify.com/cli/get-started/) e um projeto Supabase.
 
 ```bash
 npm install                      # dependências de teste

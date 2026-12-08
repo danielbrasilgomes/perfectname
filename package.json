@@ -10,7 +10,7 @@
     "test:sql": "node tests/sql/migration.check.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0"

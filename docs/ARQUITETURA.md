@@ -7,7 +7,7 @@ O PerfectName é um site estático com uma API serverless. Não há servidor rod
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
 | Front | HTML, CSS e JavaScript puro (`public/`) | Interface do chat, exibição de resultados, login |
-| API | Netlify Functions, Node 20 (`functions/`) | Regras de negócio, chamadas às IAs, pagamentos |
+| API | Netlify Functions, Node 22 (`functions/`) | Regras de negócio, chamadas às IAs, pagamentos |
 | Dados | Supabase: Postgres, Auth, Storage | Contas, saldo, histórico, arquivos dos logos |
 | IA de texto | Claude API (Anthropic) | Nomes, continuação da conversa, revisão do briefing |
 | IA de imagem | Ideogram API | Geração dos logos |
