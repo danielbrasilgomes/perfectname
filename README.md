@@ -40,6 +40,8 @@ flowchart LR
 
 Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
+O blog fica em outro repositório (`perfectname-blog`, Astro + Markdown) e é publicado em [blog.perfectname.net](https://blog.perfectname.net). Os endereços antigos `/blog/...` redirecionam (301) para o artigo equivalente.
+
 ## Segurança
 
 Principais pontos (detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md)):
@@ -60,7 +62,7 @@ public/                 site publicado (a única pasta servida ao visitante)
   lang.js                 idiomas do chat e da página de preços (EN, PT-BR, ES)
   shared.js               utilitários
   i18n.js                 tradução das páginas antigas (sobre, contato, termos)
-  blog/, logo-generator/  conteúdo e páginas de conta / preços
+  logo-generator/         páginas de conta / preços
 functions/              API (Netlify Functions)
   _lib/                   regras de negócio, auth, rate limit, validação
   generate-names.js       nomes (1ª leva)

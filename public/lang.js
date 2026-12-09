@@ -587,6 +587,10 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // The blog (blog.perfectname.net) serves English at /, Portuguese at /pt/ and Spanish at /es/.
+    root.querySelectorAll('a[data-blog-link]').forEach(function (a) {
+      a.setAttribute('href', 'https://blog.perfectname.net/' + (lang === 'en' ? '' : lang + '/'));
+    });
     var titleKey = document.documentElement.getAttribute('data-i18n-title');
     if (titleKey) document.title = t(titleKey);
   }

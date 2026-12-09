@@ -88,3 +88,191 @@
   from = "/pricing"
   to = "/logo-generator/pricing/index.html"
   status = 200
+
+# The blog moved to its own site (repository perfectname-blog).
+# Each old article URL keeps its search ranking through a 301 to the same article.
+[[redirects]]
+  from = "/blog/ai-name-generators-vs-brainstorming"
+  to = "https://blog.perfectname.net/ai-name-generators-vs-brainstorming/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/ai-name-generators-vs-brainstorming.html"
+  to = "https://blog.perfectname.net/ai-name-generators-vs-brainstorming/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/baby-names-2026"
+  to = "https://blog.perfectname.net/baby-names-2026/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/baby-names-2026.html"
+  to = "https://blog.perfectname.net/baby-names-2026/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/business-name-checklist"
+  to = "https://blog.perfectname.net/business-name-checklist/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/business-name-checklist.html"
+  to = "https://blog.perfectname.net/business-name-checklist/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/business-name-ideas"
+  to = "https://blog.perfectname.net/business-name-ideas/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/business-name-ideas.html"
+  to = "https://blog.perfectname.net/business-name-ideas/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/free-vs-paid-name-generators"
+  to = "https://blog.perfectname.net/free-vs-paid-name-generators/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/free-vs-paid-name-generators.html"
+  to = "https://blog.perfectname.net/free-vs-paid-name-generators/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-long-should-password-be"
+  to = "https://blog.perfectname.net/how-long-should-password-be/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-long-should-password-be.html"
+  to = "https://blog.perfectname.net/how-long-should-password-be/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-to-choose-a-business-name"
+  to = "https://blog.perfectname.net/how-to-choose-a-business-name/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-to-choose-a-business-name.html"
+  to = "https://blog.perfectname.net/how-to-choose-a-business-name/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-to-create-username-for-brand"
+  to = "https://blog.perfectname.net/how-to-create-username-for-brand/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-to-create-username-for-brand.html"
+  to = "https://blog.perfectname.net/how-to-create-username-for-brand/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/password-generator-guide"
+  to = "https://blog.perfectname.net/password-generator-guide/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/password-generator-guide.html"
+  to = "https://blog.perfectname.net/password-generator-guide/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/unique-baby-names"
+  to = "https://blog.perfectname.net/unique-baby-names/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/unique-baby-names.html"
+  to = "https://blog.perfectname.net/unique-baby-names/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/username-availability"
+  to = "https://blog.perfectname.net/username-availability/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/username-availability.html"
+  to = "https://blog.perfectname.net/username-availability/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/what-to-consider-before-picking-a-baby-name"
+  to = "https://blog.perfectname.net/what-to-consider-before-picking-a-baby-name/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/what-to-consider-before-picking-a-baby-name.html"
+  to = "https://blog.perfectname.net/what-to-consider-before-picking-a-baby-name/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/why-project-name-matters"
+  to = "https://blog.perfectname.net/why-project-name-matters/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/why-project-name-matters.html"
+  to = "https://blog.perfectname.net/why-project-name-matters/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/why-random-passwords-are-safer"
+  to = "https://blog.perfectname.net/why-random-passwords-are-safer/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/why-random-passwords-are-safer.html"
+  to = "https://blog.perfectname.net/why-random-passwords-are-safer/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog"
+  to = "https://blog.perfectname.net/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/index.html"
+  to = "https://blog.perfectname.net/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/*"
+  to = "https://blog.perfectname.net/"
+  status = 301
+  force = true
