@@ -1,18 +1,13 @@
 // Interface language: English, Brazilian Portuguese or Spanish.
-// Picked from the visitor's saved choice, else the browser languages, else English.
+// Picked from the browser / device languages (navigator.languages), else English.
 // Keys are the English strings themselves; a missing translation falls back to English.
 (function () {
   'use strict';
 
   var SUPPORTED = ['en', 'pt', 'es'];
   var HTML_LANG = { en: 'en', pt: 'pt-BR', es: 'es' };
-  var STORE_KEY = 'pn_lang';
 
   function detect() {
-    try {
-      var saved = localStorage.getItem(STORE_KEY);
-      if (SUPPORTED.indexOf(saved) > -1) return saved;
-    } catch (e) {}
     var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
     for (var i = 0; i < list.length; i++) {
       var code = String(list[i] || '').toLowerCase().slice(0, 2);
@@ -33,7 +28,6 @@
       'Login': 'Entrar',
       '⎋ Log out': '⎋ Sair',
       'Log out': 'Sair',
-      'Language': 'Idioma',
       'Message': 'Mensagem',
       'Send': 'Enviar',
       'Describe what you need a name for…': 'Descreva para o que você precisa de um nome…',
@@ -57,8 +51,8 @@
 
       // ── welcome ──
       'AI naming studio': 'Estúdio de nomes com IA',
-      'Name it.': 'Dê nome.',
-      'Perfectly.': 'Perfeito.',
+      'Name it.': 'O nome',
+      'Perfectly.': 'perfeito.',
       'Welcome back, {name}. What are we naming today?': 'Que bom te ver de novo, {name}. O que vamos nomear hoje?',
       "Business names, baby names, usernames and more. Pick a tool and I'll guide you step by step.": 'Nomes de empresa, de bebê, de usuário e mais. Escolha uma ferramenta e eu te guio passo a passo.',
       'Soon…': 'Em breve…',
@@ -298,7 +292,6 @@
       'Login': 'Entrar',
       '⎋ Log out': '⎋ Salir',
       'Log out': 'Salir',
-      'Language': 'Idioma',
       'Message': 'Mensaje',
       'Send': 'Enviar',
       'Describe what you need a name for…': 'Describe para qué necesitas un nombre…',
@@ -321,8 +314,8 @@
       'Error: ': 'Error: ',
 
       'AI naming studio': 'Estudio de nombres con IA',
-      'Name it.': 'Nómbralo.',
-      'Perfectly.': 'Perfecto.',
+      'Name it.': 'El nombre',
+      'Perfectly.': 'perfecto.',
       'Welcome back, {name}. What are we naming today?': 'Qué bueno verte de nuevo, {name}. ¿Qué nombramos hoy?',
       "Business names, baby names, usernames and more. Pick a tool and I'll guide you step by step.": 'Nombres de empresa, de bebé, de usuario y más. Elige una herramienta y te guío paso a paso.',
       'Soon…': 'Pronto…',
@@ -582,11 +575,6 @@
     root.querySelectorAll('[data-i18n-html]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
     root.querySelectorAll('[data-i18n-ph]').forEach(function (el) { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
     root.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
-    root.querySelectorAll('[data-lang]').forEach(function (b) {
-      var on = b.getAttribute('data-lang') === lang;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
     // The blog (blog.perfectname.net) serves English at /, Portuguese at /pt/ and Spanish at /es/.
     root.querySelectorAll('a[data-blog-link]').forEach(function (a) {
       a.setAttribute('href', 'https://blog.perfectname.net/' + (lang === 'en' ? '' : lang + '/'));
@@ -595,18 +583,10 @@
     if (titleKey) document.title = t(titleKey);
   }
 
-  function setLang(next) {
-    if (SUPPORTED.indexOf(next) < 0 || next === lang) return;
-    try { localStorage.setItem(STORE_KEY, next); } catch (e) {}
-    location.reload();
-  }
-
   document.documentElement.lang = HTML_LANG[lang];
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('[data-lang]') : null;
-    if (b) { e.preventDefault(); setLang(b.getAttribute('data-lang')); }
-  });
+  // An earlier version saved a manual choice here; the device language decides now.
+  try { localStorage.removeItem('pn_lang'); } catch (e) {}
   document.addEventListener('DOMContentLoaded', function () { apply(document); });
 
-  window.PN_I18N = { lang: lang, t: t, apply: apply, setLang: setLang, supported: SUPPORTED.slice() };
+  window.PN_I18N = { lang: lang, t: t, apply: apply, supported: SUPPORTED.slice() };
 })();
