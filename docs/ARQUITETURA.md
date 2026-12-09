@@ -22,6 +22,16 @@ O PerfectName é um site estático com uma API serverless. Não há servidor rod
 
 O front só conhece **as perguntas e os valores possíveis**. Os prompts e as regras ficam no servidor.
 
+## Idiomas
+
+`public/lang.js` traduz a interface para inglês, português (Brasil) e espanhol.
+
+- O idioma vem da escolha salva no navegador (`localStorage` `pn_lang`, definida pelo seletor EN/PT/ES na barra lateral); sem escolha, de `navigator.languages`; padrão: inglês.
+- As chaves do dicionário são os próprios textos em inglês. `PN_I18N.t(texto, vars)` devolve a tradução e preenche `{var}`.
+- No HTML: `data-i18n` (texto), `data-i18n-html` (trechos com links), `data-i18n-ph` (placeholder), `data-i18n-aria` (aria-label) e `data-i18n-title` no `<html>`.
+- As opções das ferramentas são exibidas traduzidas, mas o valor enviado ao servidor continua em inglês: a validação (zod) não muda. O idioma só define a língua das descrições geradas (`lang`).
+- Termos e Privacidade continuam em inglês.
+
 ## Fluxo: nomes (grátis)
 
 ```mermaid

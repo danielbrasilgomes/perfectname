@@ -57,7 +57,9 @@ Principais pontos (detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md)):
 ```
 public/                 site publicado (a única pasta servida ao visitante)
   index.html, chat.js     chat guiado (front)
-  shared.js, i18n.js      utilitários e tradução
+  lang.js                 idiomas do chat e da página de preços (EN, PT-BR, ES)
+  shared.js               utilitários
+  i18n.js                 tradução das páginas antigas (sobre, contato, termos)
   blog/, logo-generator/  conteúdo e páginas de conta / preços
 functions/              API (Netlify Functions)
   _lib/                   regras de negócio, auth, rate limit, validação

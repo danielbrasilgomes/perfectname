@@ -25,6 +25,10 @@ button,input,textarea,select{font-family:var(--body)}
 .hi-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-bottom{padding:14px 16px 18px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px;position:relative}
 .account-row{display:flex;gap:6px}
+.lang-switch{display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.lang-switch button{flex:1;border:0;border-radius:7px;padding:6px 0;background:transparent;color:rgba(255,255,255,.62);font-size:.74rem;font-weight:700;letter-spacing:.04em;cursor:pointer}
+.lang-switch button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.lang-switch button.on{color:#fff;background:linear-gradient(135deg,rgba(79,70,229,.75),rgba(219,39,119,.6))}
 .side-account{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 12px;font-size:.82rem;font-weight:600;color:#fff;cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--body);transition:background .15s,border-color .15s}
 .side-account:hover{background:rgba(255,255,255,.1);border-color:rgba(165,180,252,.5)}
 .side-account.signed-in{border-color:rgba(165,180,252,.45)}
@@ -86,6 +90,8 @@ button,input,textarea,select{font-family:var(--body)}
 .tcc-tag{font-size:.74rem;color:var(--muted);line-height:1.4}
 
 /* Logo generator switched off ("coming soon") */
+.tool-card-chat.wide{grid-column:span 2}
+@media(max-width:600px){.tool-card-chat.wide:not(.featured){grid-column:span 1}}
 .tool-card-chat.soon{background:var(--white);border:1px dashed rgba(124,58,237,.45);box-shadow:none;cursor:default}
 .tool-card-chat.soon:hover{transform:none;box-shadow:none}
 .tool-card-chat.soon .tcc-name{color:var(--ink)}

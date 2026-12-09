@@ -15,6 +15,7 @@
       label: 'Logo Generator',
       icon: '🎨',
       featured: true,
+      wide: true,
       requiresAuth: true,
       tagline: 'AI logo in seconds — our flagship tool',
       intro: "Let's design your logo. What's your brand or business name, and what does it do?",
@@ -188,6 +189,16 @@
         for (var i = 0; i < len; i++) pw += charset[arr[i] % charset.length];
         return Promise.resolve({ kind: 'password', password: pw });
       }
+    },
+
+    // Shown as "Soon…" until the avatar engine ships; selecting it only shows a note.
+    avatar: {
+      label: 'Avatar Generator',
+      icon: '🧑‍🎨',
+      tagline: 'AI profile pictures for socials and brands',
+      wide: true,
+      soon: true,
+      steps: []
     }
   };
 
@@ -203,7 +214,28 @@
   'use strict';
 
   var TOOLS = window.PN_TOOLS;
-  var LANG = 'en';
+  var I18N = window.PN_I18N || { lang: 'en', t: function (s, v) { return s.replace(/\{(\w+)\}/g, function (m, k) { return v && k in v ? v[k] : m; }); } };
+  var LANG = I18N.lang;
+  var tr = I18N.t;
+
+  // Tool texts are written in English above; show them in the visitor's
+  // language. Option VALUES stay in English because the server validates them.
+  Object.keys(TOOLS).forEach(function (id) {
+    var tool = TOOLS[id];
+    tool.label = tr(tool.label);
+    if (tool.tagline) tool.tagline = tr(tool.tagline);
+    if (tool.intro) tool.intro = tr(tool.intro);
+    (tool.steps || []).forEach(function (step) {
+      step.question = tr(step.question);
+      if (step.placeholder) step.placeholder = tr(step.placeholder);
+      if (step.options) {
+        step.options = step.options.map(function (opt) {
+          if (typeof opt === 'string') return { l: tr(opt), v: opt };
+          return Object.assign({}, opt, { l: tr(opt.l) });
+        });
+      }
+    });
+  });
 
   var sb = null;
   var currentUser = null;
@@ -300,7 +332,7 @@
       if (tokenBar) tokenBar.style.display = logoOn() ? 'flex' : 'none';
       if (historyEmpty) historyEmpty.style.display = 'none';
     } else {
-      if (loginBtn) { loginBtn.textContent = 'Login'; loginBtn.classList.remove('signed-in'); loginBtn.onclick = function () { openAuth(); return false; }; }
+      if (loginBtn) { loginBtn.textContent = tr('Login'); loginBtn.classList.remove('signed-in'); loginBtn.onclick = function () { openAuth(); return false; }; }
       if (logoutBtn) logoutBtn.style.display = 'none';
       if (tokenBar) tokenBar.style.display = 'none';
       if (historyEmpty) historyEmpty.style.display = 'block';
@@ -341,7 +373,7 @@
         el.style.display = 'block';
         el.style.background = r.error ? '#FEE2E2' : '#DCFCE7';
         el.style.color = r.error ? '#DC2626' : '#16A34A';
-        el.textContent = r.error ? ('Error: ' + r.error.message) : 'Check your inbox for the magic link ✓';
+        el.textContent = r.error ? (tr('Error: ') + r.error.message) : tr('Check your inbox for the magic link ✓');
       });
     });
   };
@@ -392,10 +424,14 @@
   // While it is off the tool is shown as "coming soon" and nothing is charged.
   function logoOn() { return !!(cfgCache && cfgCache.logoEnabled); }
 
-  function showLogoSoon() {
+  // A tool is "soon" when it has not shipped yet (avatar) or when the logo
+  // generator is switched off on the server.
+  function isSoon(tool) { return !!tool.soon || (!!tool.isLogo && !logoOn()); }
+
+  function showSoon(tool) {
     var p = document.createElement('p');
     p.className = 'soon-note';
-    p.innerHTML = '<strong>🎨 Logo Generator — soon…</strong><br>We are polishing the new logo engine. Meanwhile, every name tool is free to use.';
+    p.innerHTML = tr(tool.isLogo ? 'logo_soon_html' : 'avatar_soon_html');
     addBubble('assistant', p);
   }
 
@@ -409,13 +445,13 @@
     thread().innerHTML = '';
     thread().classList.add('centered');
     var greeting = currentUser
-      ? 'Welcome back, ' + getDisplayName(currentUser) + '. What are we naming today?'
-      : "Business names, baby names, usernames and more. Pick a tool and I'll guide you step by step.";
+      ? tr('Welcome back, {name}. What are we naming today?', { name: getDisplayName(currentUser) })
+      : tr("Business names, baby names, usernames and more. Pick a tool and I'll guide you step by step.");
     var hero = document.createElement('section');
     hero.className = 'welcome';
     hero.innerHTML =
-      '<span class="welcome-eyebrow">AI naming studio</span>' +
-      '<h1 class="welcome-title">Name it. <span class="grad-text">Perfectly.</span></h1>' +
+      '<span class="welcome-eyebrow">' + tr('AI naming studio') + '</span>' +
+      '<h1 class="welcome-title">' + tr('Name it.') + ' <span class="grad-text">' + tr('Perfectly.') + '</span></h1>' +
       '<p class="welcome-sub"></p>' +
       '<div class="tool-grid" id="tool-grid"></div>';
     hero.querySelector('.welcome-sub').textContent = greeting;
@@ -426,11 +462,11 @@
       var t = TOOLS[id];
       var card = document.createElement('button');
       card.type = 'button';
-      var soon = t.isLogo && !logoOn();
-      card.className = 'tool-card-chat' + (t.featured ? ' featured' : '') + (soon ? ' soon' : '');
+      var soon = isSoon(t);
+      card.className = 'tool-card-chat' + (t.featured ? ' featured' : '') + (t.wide ? ' wide' : '') + (soon ? ' soon' : '');
       if (soon) card.setAttribute('aria-disabled', 'true');
       card.innerHTML =
-        (soon ? '<span class="tool-card-badge">Soon…</span>' : (t.featured ? '<span class="tool-card-badge">★ Flagship</span>' : '')) +
+        (soon ? '<span class="tool-card-badge">' + tr('Soon…') + '</span>' : (t.featured ? '<span class="tool-card-badge">' + tr('★ Flagship') + '</span>' : '')) +
         '<span class="tcc-icon">' + t.icon + '</span>' +
         '<span class="tcc-name">' + t.label + '</span>' +
         '<span class="tcc-tag">' + t.tagline + '</span>';
@@ -442,7 +478,7 @@
 
   function selectTool(id) {
     var t = TOOLS[id];
-    if (t.isLogo && !logoOn()) { showLogoSoon(); return; }
+    if (isSoon(t)) { showSoon(t); return; }
     function proceed() {
       state.toolId = id;
       state.stepIndex = -1;
@@ -514,8 +550,12 @@
         togWrap.appendChild(lab);
       });
       var goBtn = document.createElement('button');
-      goBtn.type = 'button'; goBtn.className = 'step-go-btn'; goBtn.textContent = 'Continue →';
-      goBtn.addEventListener('click', function () { answerStep(step, Object.keys(picked), Object.keys(picked).join(', ') || 'default'); });
+      goBtn.type = 'button'; goBtn.className = 'step-go-btn'; goBtn.textContent = tr('Continue →');
+      goBtn.addEventListener('click', function () {
+        var keys = Object.keys(picked);
+        var labels = step.options.filter(function (o) { return picked[o.v]; }).map(function (o) { return o.l; });
+        answerStep(step, keys, labels.join(', ') || tr('default'));
+      });
       box.appendChild(togWrap); box.appendChild(goBtn);
     } else { // text
       var inputWrap = document.createElement('div');
@@ -526,11 +566,11 @@
       input.placeholder = step.placeholder || '';
       if (step.maxlength) input.maxLength = step.maxlength;
       var go = document.createElement('button');
-      go.type = 'button'; go.className = 'step-go-btn'; go.textContent = step.required ? 'Continue →' : 'Continue →';
+      go.type = 'button'; go.className = 'step-go-btn'; go.textContent = tr('Continue →');
       go.addEventListener('click', function () {
         var v = input.value.trim();
         if (step.required && !v) { input.style.borderColor = '#EF4444'; setTimeout(function () { input.style.borderColor = ''; }, 1200); return; }
-        answerStep(step, v, v || '(skipped)');
+        answerStep(step, v, v || tr('(skipped)'));
       });
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !step.long) go.click(); });
       inputWrap.appendChild(input); inputWrap.appendChild(go);
@@ -544,8 +584,8 @@
 
   function skipBtn(step) {
     var s = document.createElement('button');
-    s.type = 'button'; s.className = 'step-skip-btn'; s.textContent = 'Skip';
-    s.addEventListener('click', function () { answerStep(step, '', '(skipped)'); });
+    s.type = 'button'; s.className = 'step-skip-btn'; s.textContent = tr('Skip');
+    s.addEventListener('click', function () { answerStep(step, '', tr('(skipped)')); });
     return s;
   }
 
@@ -576,7 +616,7 @@
         state.chatAnswers = Object.assign({}, state.answers);
         state.chatAvoid = (res.names || []).map(function (n) { return n.name; });
         var composerEl = document.getElementById('composer-input');
-        if (composerEl) composerEl.placeholder = 'Ask for more, a different style, shorter ones…';
+        if (composerEl) composerEl.placeholder = tr('Ask for more, a different style, shorter ones…');
         // The password tool is 100% local: its result is never saved to the
         // conversations table.
         saveConversation();
@@ -585,7 +625,7 @@
       maybeShowSignupInvite();
     }).catch(function (e) {
       thinking.parentNode.remove();
-      addBubble('assistant', '<p style="color:#DC2626">Something went wrong generating that. <button class="step-go-btn" onclick="PN_retryTool()">Try again</button></p>');
+      addBubble('assistant', '<p style="color:#DC2626">' + tr('Something went wrong generating that.') + ' <button class="step-go-btn" onclick="PN_retryTool()">' + tr('Try again') + '</button></p>');
     });
   }
   window.PN_retryTool = function () { state.stepIndex = currentTool().steps.length - 1; runGeneration(); };
@@ -600,15 +640,15 @@
     if (res.kind === 'password') {
       var box = document.createElement('div');
       box.innerHTML =
-        '<p style="margin:0 0 10px">Here\'s your new password:</p>' +
+        '<p style="margin:0 0 10px">' + tr("Here's your new password:") + '</p>' +
         '<div class="pw-result"><code id="pw-out"></code>' +
-        '<button class="step-go-btn" id="pw-copy">Copy</button></div>' +
-        '<p style="margin-top:10px;font-size:.8rem;color:var(--muted)">Generated entirely in your browser — never sent to any server.</p>' +
+        '<button class="step-go-btn" id="pw-copy">' + tr('Copy') + '</button></div>' +
+        '<p style="margin-top:10px;font-size:.8rem;color:var(--muted)">' + tr('Generated entirely in your browser — never sent to any server.') + '</p>' +
         restartRow();
       box.querySelector('#pw-out').textContent = res.password;
       box.querySelector('#pw-copy').addEventListener('click', function (e) {
         navigator.clipboard.writeText(res.password);
-        e.target.textContent = 'Copied!';
+        e.target.textContent = tr('Copied!');
       });
       addBubble('assistant', box);
       return;
@@ -625,17 +665,17 @@
       card.className = 'name-card-chat';
       var extra = '';
       if (res.kind === 'baby-names') {
-        extra = '<span class="nc-badge">' + escapeHtml(item.gender) + '</span><div class="nc-origin">' + escapeHtml(item.origin || '') + '</div>' + (item.trending ? '<span class="nc-trending">🔥 Trending</span>' : '');
+        extra = '<span class="nc-badge">' + escapeHtml(tr(item.gender)) + '</span><div class="nc-origin">' + escapeHtml(item.origin || '') + '</div>' + (item.trending ? '<span class="nc-trending">' + tr('🔥 Trending') + '</span>' : '');
       }
       if (showDomainCheck) {
-        extra += '<button type="button" class="nc-domain-btn" title="Check .com availability">🌐</button>';
+        extra += '<button type="button" class="nc-domain-btn" title="' + tr('Check .com availability') + '" aria-label="' + tr('Check .com availability') + '">🌐</button>';
       }
-      card.innerHTML = '<span class="nc-copy">Copy</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div><div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>';
+      card.innerHTML = '<span class="nc-copy">' + tr('Copy') + '</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div><div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>';
       card.addEventListener('click', function () {
         navigator.clipboard.writeText(item.name);
         card.classList.add('copied');
-        card.querySelector('.nc-copy').textContent = 'Copied!';
-        setTimeout(function () { card.classList.remove('copied'); card.querySelector('.nc-copy').textContent = 'Copy'; }, 1500);
+        card.querySelector('.nc-copy').textContent = tr('Copied!');
+        setTimeout(function () { card.classList.remove('copied'); card.querySelector('.nc-copy').textContent = tr('Copy'); }, 1500);
       });
       if (showDomainCheck) {
         card.querySelector('.nc-domain-btn').addEventListener('click', function (e) {
@@ -652,8 +692,8 @@
     chipsWrap.className = 'chat-suggest-row';
     ['More like this', 'Shorter ones', 'More playful', 'Something different'].forEach(function (label) {
       var chip = document.createElement('button');
-      chip.type = 'button'; chip.className = 'chat-suggest-chip'; chip.textContent = label;
-      chip.addEventListener('click', function () { NameChat.followUp(label); });
+      chip.type = 'button'; chip.className = 'chat-suggest-chip'; chip.textContent = tr(label);
+      chip.addEventListener('click', function () { NameChat.followUp(tr(label)); });
       chipsWrap.appendChild(chip);
     });
     wrap.appendChild(chipsWrap);
@@ -662,12 +702,12 @@
       var topSlug = res.names[0].name.toLowerCase().replace(/[^a-z0-9]/g, '');
       affWrap.innerHTML =
         '<a class="aff-card-chat" href="https://namecheap.pxf.io/perfectname?query=' + encodeURIComponent(topSlug + '.com') + '" target="_blank" rel="noopener sponsored">' +
-          '<span class="aff-title">🌐 Check domain availability</span>' +
-          '<span class="aff-desc">See if your name is available as a .com — from $8.88/yr on Namecheap.</span>' +
+          '<span class="aff-title">' + tr('🌐 Check domain availability') + '</span>' +
+          '<span class="aff-desc">' + tr('See if your name is available as a .com — from $8.88/yr on Namecheap.') + '</span>' +
         '</a>' +
         (!logoOn() ? '' : '<a class="aff-card-chat" href="#" onclick="PN_newChat();PN_selectTool(\'logo\');return false;">' +
-          '<span class="aff-title">🎨 Create a matching logo</span>' +
-          '<span class="aff-desc">Turn this name into a brand — generate a logo to go with it.</span>' +
+          '<span class="aff-title">' + tr('🎨 Create a matching logo') + '</span>' +
+          '<span class="aff-desc">' + tr('Turn this name into a brand — generate a logo to go with it.') + '</span>' +
         '</a>');
       affWrap.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-top:12px';
       wrap.appendChild(affWrap);
@@ -701,24 +741,24 @@
     var badge = document.createElement('div');
     badge.className = 'nc-domain-badge ' + status;
     if (status === 'available') {
-      badge.innerHTML = '✅ ' + slug + '.com available — <span class="nc-domain-link">register →</span>';
+      badge.innerHTML = '✅ ' + escapeHtml(tr('{domain} available — ', { domain: slug + '.com' })) + '<span class="nc-domain-link">' + tr('register →') + '</span>';
       badge.addEventListener('click', function (e) {
         e.stopPropagation();
         window.open('https://namecheap.pxf.io/perfectname?query=' + encodeURIComponent(slug + '.com'), '_blank', 'noopener');
       });
     } else if (status === 'taken') {
-      badge.textContent = '❌ ' + slug + '.com taken';
+      badge.textContent = '❌ ' + tr('{domain} taken', { domain: slug + '.com' });
     } else if (status === 'checking') {
-      badge.textContent = '⏳ Checking .com…';
+      badge.textContent = '⏳ ' + tr('Checking .com…');
     } else {
-      badge.textContent = '⚠️ Could not check domain';
+      badge.textContent = '⚠️ ' + tr('Could not check domain');
     }
     var hintEl = card.querySelector('.nc-hint');
     if (hintEl) hintEl.after(badge); else card.appendChild(badge);
   }
 
   function restartRow() {
-    return '<div style="margin-top:14px"><button class="step-go-btn" onclick="PN_newChat()">✨ Start a new one</button></div>';
+    return '<div style="margin-top:14px"><button class="step-go-btn" onclick="PN_newChat()">' + tr('✨ Start a new one') + '</button></div>';
   }
 
   // Invite anonymous visitors to create an account right after their first
@@ -731,8 +771,8 @@
     box.className = 'signup-invite-box';
     box.innerHTML =
       '<span class="si-icon">💾</span>' +
-      '<div class="si-text"><strong>Like what you see?</strong> Create a free account to save this conversation and pick it up again later.</div>' +
-      '<div class="si-actions"><button type="button" class="si-cta">Create free account</button><button type="button" class="si-dismiss" aria-label="Dismiss">✕</button></div>';
+      '<div class="si-text"><strong>' + tr('Like what you see?') + '</strong> ' + tr('Create a free account to save this conversation and pick it up again later.') + '</div>' +
+      '<div class="si-actions"><button type="button" class="si-cta">' + tr('Create free account') + '</button><button type="button" class="si-dismiss" aria-label="' + tr('Dismiss') + '">✕</button></div>';
     box.querySelector('.si-cta').addEventListener('click', function () { openAuth(); });
     box.querySelector('.si-dismiss').addEventListener('click', function () { box.remove(); });
     addBubble('assistant', box);
@@ -771,9 +811,9 @@
           // User text never goes into inline HTML handlers.
           var errBox = document.createElement('p');
           errBox.style.color = '#DC2626';
-          errBox.textContent = 'Something went wrong with that follow-up. ';
+          errBox.textContent = tr('Something went wrong with that follow-up. ');
           var retry = document.createElement('button');
-          retry.className = 'step-go-btn'; retry.textContent = 'Try again';
+          retry.className = 'step-go-btn'; retry.textContent = tr('Try again');
           retry.addEventListener('click', function () { NameChat.followUp(text); });
           errBox.appendChild(retry);
           addBubble('assistant', errBox);
@@ -793,14 +833,16 @@
     if (!state.toolId) {
       addUserText(text);
       var hint = document.createElement('div');
-      hint.innerHTML = 'Pick a tool above and I\'ll guide you step by step ↑ <div class="tool-grid" id="tool-grid-inline"></div>';
+      hint.innerHTML = tr("Pick a tool above and I'll guide you step by step ↑") + ' <div class="tool-grid" id="tool-grid-inline"></div>';
       addBubble('assistant', hint);
       var grid = document.getElementById('tool-grid-inline');
       Object.keys(TOOLS).forEach(function (id) {
         var t = TOOLS[id];
         var card = document.createElement('button');
-        card.type = 'button'; card.className = 'tool-card-chat' + (t.featured ? ' featured' : '');
-        card.innerHTML = '<span class="tcc-icon">' + t.icon + '</span><span class="tcc-name">' + t.label + '</span>';
+        var soonInline = isSoon(t);
+        card.type = 'button'; card.className = 'tool-card-chat' + (t.featured ? ' featured' : '') + (t.wide ? ' wide' : '') + (soonInline ? ' soon' : '');
+        if (soonInline) card.setAttribute('aria-disabled', 'true');
+        card.innerHTML = (soonInline ? '<span class="tool-card-badge">' + tr('Soon…') + '</span>' : '') + '<span class="tcc-icon">' + t.icon + '</span><span class="tcc-name">' + t.label + '</span>';
         card.addEventListener('click', function () { selectTool(id); });
         grid.appendChild(card);
       });
@@ -850,7 +892,7 @@
         (r.data || []).forEach(function (c) {
           var it = document.createElement('button');
           it.type = 'button'; it.className = 'history-item';
-          it.innerHTML = '<span>' + (TOOLS[c.tool] ? TOOLS[c.tool].icon : '💬') + '</span><span class="hi-title">' + escapeHtml(c.title || 'Conversation') + '</span>';
+          it.innerHTML = '<span>' + (TOOLS[c.tool] ? TOOLS[c.tool].icon : '💬') + '</span><span class="hi-title">' + escapeHtml(c.title || tr('Conversation')) + '</span>';
           it.addEventListener('click', function () { loadConversation(c.id); closeSidebar(); });
           panel.appendChild(it);
         });
@@ -874,11 +916,11 @@
       });
       var cont = document.createElement('div');
       cont.innerHTML = state.chatMode
-        ? '<p style="font-size:.8rem;color:var(--muted);margin-bottom:2px">This is a saved conversation — keep typing below to continue it, or</p>' + restartRow()
-        : '<p style="font-size:.8rem;color:var(--muted);margin-bottom:8px">This is a saved conversation.</p>' + restartRow();
+        ? '<p style="font-size:.8rem;color:var(--muted);margin-bottom:2px">' + tr('This is a saved conversation — keep typing below to continue it, or') + '</p>' + restartRow()
+        : '<p style="font-size:.8rem;color:var(--muted);margin-bottom:8px">' + tr('This is a saved conversation.') + '</p>' + restartRow();
       addBubble('assistant', cont);
       var composerEl = document.getElementById('composer-input');
-      if (composerEl && state.chatMode) composerEl.placeholder = 'Ask for more, a different style, shorter ones…';
+      if (composerEl && state.chatMode) composerEl.placeholder = tr('Ask for more, a different style, shorter ones…');
       updateComposerVisibility();
     });
   }
@@ -915,12 +957,12 @@
       var inputWrap = document.createElement('div');
       inputWrap.className = 'step-text-wrap';
       var input = document.createElement('input');
-      input.type = 'text'; input.className = 'step-text-input'; input.placeholder = 'Your answer…';
+      input.type = 'text'; input.className = 'step-text-input'; input.placeholder = tr('Your answer…');
       var go = document.createElement('button');
-      go.type = 'button'; go.className = 'step-go-btn'; go.textContent = 'Continue →';
+      go.type = 'button'; go.className = 'step-go-btn'; go.textContent = tr('Continue →');
       function submit(v) {
         box.querySelectorAll('button, input').forEach(function (el) { el.disabled = true; });
-        addUserText(v || '(skipped)');
+        addUserText(v || tr('(skipped)'));
         if (v) a.details = (a.details ? a.details + ' ' : '') + v;
         LogoFlow.start(a);
       }
@@ -929,7 +971,7 @@
       inputWrap.appendChild(input); inputWrap.appendChild(go);
       box.appendChild(inputWrap);
       var skip = document.createElement('button');
-      skip.type = 'button'; skip.className = 'step-skip-btn'; skip.textContent = 'Skip';
+      skip.type = 'button'; skip.className = 'step-skip-btn'; skip.textContent = tr('Skip');
       skip.addEventListener('click', function () { submit(''); });
       box.appendChild(skip);
       addBubble('assistant', box);
@@ -962,18 +1004,18 @@
             var boxId = 'buy-tokens-' + (state.logo.attempts + 1);
             var wrap = document.createElement('div');
             wrap.innerHTML =
-              '<p>You\'re out of free generations and tokens.</p>' +
-              '<p style="font-size:.85rem;color:var(--muted);margin:6px 0 12px">Buy tokens to keep generating.</p>' +
+              '<p>' + tr("You're out of free generations and tokens.") + '</p>' +
+              '<p style="font-size:.85rem;color:var(--muted);margin:6px 0 12px">' + tr('Buy tokens to keep generating.') + '</p>' +
               '<div id="' + boxId + '"></div>';
             addBubble('assistant', wrap);
             renderBuyTokens(boxId, null);
           } else {
-            addBubble('assistant', errorNode('Could not start your logo.', res.data.error));
+            addBubble('assistant', errorNode(tr('Could not start your logo.'), res.data.error));
           }
         })
         .catch(function () {
           thinking.parentNode.remove();
-          addBubble('assistant', errorNode('Could not reach the server. Please check your connection.'));
+          addBubble('assistant', errorNode(tr('Could not reach the server. Please check your connection.')));
         });
     },
     // "Generate a different version" from the preview — same answers,
@@ -990,7 +1032,7 @@
         requireAuth(function () {
           sb.from('logo_jobs').select('*').eq('id', jobId).single().then(function (r) {
             if (!r.data || r.data.status !== 'done') {
-              addBubble('assistant', errorNode('Could not find that logo job — it may have expired.'));
+              addBubble('assistant', errorNode(tr('Could not find that logo job — it may have expired.')));
               return;
             }
             thread().innerHTML = '';
@@ -1005,7 +1047,7 @@
 
   function logoThinkingNode() {
     var d = document.createElement('div');
-    d.innerHTML = '<div class="thinking"></div><p style="margin:8px 0 0;font-size:.82rem;color:var(--muted)">Designing your logo — this can take up to a minute…</p>';
+    d.innerHTML = '<div class="thinking"></div><p style="margin:8px 0 0;font-size:.82rem;color:var(--muted)">' + tr('Designing your logo — this can take up to a minute…') + '</p>';
     return d;
   }
   function escapeHtml(s) {
@@ -1020,8 +1062,8 @@
   function errorNode(msg, detail) {
     var extra = detail ? '<br><span style="font-size:.72rem;color:var(--muted)">' + escapeHtml(detail) + '</span>' : '';
     return '<p style="color:#DC2626;margin:0 0 10px">' + msg + extra + '</p>' +
-      '<div style="display:flex;gap:8px"><button class="step-go-btn" onclick="PN_retryTool()">Try again</button>' +
-      '<button class="step-skip-btn" onclick="PN_newChat()">Start over</button></div>';
+      '<div style="display:flex;gap:8px"><button class="step-go-btn" onclick="PN_retryTool()">' + tr('Try again') + '</button>' +
+      '<button class="step-skip-btn" onclick="PN_newChat()">' + tr('Start over') + '</button></div>';
   }
 
   function pollJob(jobId, thinkingBubble) {
@@ -1039,11 +1081,11 @@
         } else if (r.data.status === 'error') {
           clearInterval(iv);
           thinkingBubble.parentNode.remove();
-          addBubble('assistant', errorNode('Something went wrong generating your logo.', r.data.error));
+          addBubble('assistant', errorNode(tr('Something went wrong generating your logo.'), r.data.error));
         } else if (attempts > 60) { // ~90s
           clearInterval(iv);
           thinkingBubble.parentNode.remove();
-          addBubble('assistant', errorNode('This is taking longer than expected.'));
+          addBubble('assistant', errorNode(tr('This is taking longer than expected.')));
         }
       });
     }, 1500);
@@ -1078,24 +1120,24 @@
     // returned by the server; null (unknown) is treated as 0.
     var remaining = typeof state.logo.freeRemaining === 'number' ? state.logo.freeRemaining : 0;
     var gridHtml = MOCKUP_SCENES.map(function (s) {
-      return '<div class="mockup-item" tabindex="0" role="button" aria-label="View ' + s.title + ' preview larger" data-cls="' + s.cls + '">' +
+      return '<div class="mockup-item" tabindex="0" role="button" aria-label="' + tr('View {title} preview larger', { title: tr(s.title) }) + '" data-cls="' + s.cls + '">' +
         '<div class="mockup-thumb ' + s.cls + '"><img class="mockup-logo-img" draggable="false" src="' + src + '"/><div class="img-shield"></div></div>' +
-        '<div class="mockup-caption"><span class="mt">' + s.title + '</span><span class="ms">' + s.sub + '</span></div>' +
+        '<div class="mockup-caption"><span class="mt">' + tr(s.title) + '</span><span class="ms">' + tr(s.sub) + '</span></div>' +
       '</div>';
     }).join('');
     var wrap = document.createElement('div');
     wrap.className = 'logo-preview-wrap';
     wrap.innerHTML =
-      '<p style="margin:0 0 12px">Here\'s a preview — see how it looks in context (tap any card to see it bigger):</p>' +
+      '<p style="margin:0 0 12px">' + tr("Here's a preview — see how it looks in context (tap any card to see it bigger):") + '</p>' +
       '<div class="mockup-grid">' + gridHtml + '</div>' +
       '<div class="logo-cta-row">' +
-        '<button class="logo-cta-primary" id="logo-unlock-btn-' + jobId + '">🔓 Secure Your Logo — $' + unlockPriceUsd() + '</button>' +
-        '<span class="logo-cta-note">$' + unlockPriceUsd() + ' (' + unlockCostTokens() + ' tokens) · saved for 3 days · add permanent storage at checkout</span>' +
+        '<button class="logo-cta-primary" id="logo-unlock-btn-' + jobId + '">' + secureLabel() + '</button>' +
+        '<span class="logo-cta-note">' + tr('${price} ({tokens} tokens) · saved for 3 days · add permanent storage at checkout', { price: unlockPriceUsd(), tokens: unlockCostTokens() }) + '</span>' +
       '</div>' +
       '<div style="margin-top:8px">' +
-        '<button class="step-skip-btn" id="logo-regen-btn-' + jobId + '">🔁 Generate a different version</button>' +
+        '<button class="step-skip-btn" id="logo-regen-btn-' + jobId + '">' + tr('🔁 Generate a different version') + '</button>' +
         '<span style="font-size:.72rem;color:var(--muted);margin-left:8px">' +
-          (remaining > 0 ? remaining + ' free ' + (remaining === 1 ? 'generation' : 'generations') + ' left on your account' : 'Next generation uses 1 token') +
+          (remaining > 0 ? tr(remaining === 1 ? '{n} free generation left on your account' : '{n} free generations left on your account', { n: remaining }) : tr('Next generation uses 1 token')) +
         '</span>' +
       '</div>' +
       '<div id="logo-unlock-area-' + jobId + '"></div>';
@@ -1119,14 +1161,14 @@
 
   function unlockLogo(jobId, retriesLeft) {
     var btn = document.getElementById('logo-unlock-btn-' + jobId);
-    if (btn) { btn.disabled = true; btn.textContent = 'Securing your logo…'; }
+    if (btn) { btn.disabled = true; btn.textContent = tr('Securing your logo…'); }
     authFetch('/api/unlock-logo', { jobId: jobId }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
       .then(function (res) {
         if (res.ok) {
           refreshTokenCount();
           var area = document.getElementById('logo-unlock-area-' + jobId);
           if (area) area.innerHTML =
-            '<div class="logo-unlocked"><img src="' + escapeHtml(res.data.url) + '"/><p>✅ Secured — saved to <a href="logo-generator/dashboard/index.html">My Logos</a>. Want it to never expire? <a href="logo-generator/pricing/index.html">Add permanent storage →</a></p></div>';
+            '<div class="logo-unlocked"><img src="' + escapeHtml(res.data.url) + '"/><p>' + tr('secured_html') + '</p></div>';
           if (btn) btn.style.display = 'none';
           saveConversation();
         } else if (res.data.code === 'NO_TOKENS') {
@@ -1138,20 +1180,21 @@
             // Explain why the unlock stopped and point at the recharge box.
             if (btn) {
               btn.textContent = (typeof res.data.tokensHave === 'number')
-                ? 'Need ' + res.data.tokensNeeded + ' tokens (you have ' + res.data.tokensHave + ') — recharge below ↓'
-                : 'Not enough tokens — recharge below ↓';
+                ? tr('Need {need} tokens (you have {have}) — recharge below ↓', { need: res.data.tokensNeeded, have: res.data.tokensHave })
+                : tr('Not enough tokens — recharge below ↓');
             }
             renderBuyTokens('logo-unlock-area-' + jobId, jobId);
           }
         } else {
-          if (btn) { btn.disabled = false; btn.textContent = '🔓 Secure Your Logo — $' + unlockPriceUsd(); }
+          if (btn) { btn.disabled = false; btn.textContent = secureLabel(); }
           var area2 = document.getElementById('logo-unlock-area-' + jobId);
-          if (area2) area2.innerHTML = '<p style="color:#DC2626;font-size:.85rem">' + escapeHtml(res.data.error || 'Could not unlock right now.') + '</p>';
+          if (area2) area2.innerHTML = '<p style="color:#DC2626;font-size:.85rem">' + escapeHtml(res.data.error || tr('Could not unlock right now.')) + '</p>';
         }
       }).catch(function () {
-        if (btn) { btn.disabled = false; btn.textContent = '🔓 Secure Your Logo — $' + unlockPriceUsd(); }
+        if (btn) { btn.disabled = false; btn.textContent = secureLabel(); }
       });
   }
+  function secureLabel() { return tr('🔓 Secure Your Logo — ${price}', { price: unlockPriceUsd() }); }
 
   // containerId: element to render the recharge UI into (each preview bubble
   // has its own). jobId: the logo job to resume after checkout, or null.
@@ -1172,21 +1215,21 @@
 
   function rechargeUIHTML() {
     var suggestHtml = suggestedAmounts().map(function (usd) {
-      return '<button class="recharge-suggest-btn" data-amount="' + usd + '">$' + usd + '<br><small>≈' + tokensForAmount(usd) + ' tokens</small></button>';
+      return '<button class="recharge-suggest-btn" data-amount="' + usd + '">$' + usd + '<br><small>' + tr('≈{n} tokens', { n: tokensForAmount(usd) }) + '</small></button>';
     }).join('');
     return '<div class="recharge-suggest-row">' + suggestHtml + '</div>' +
       '<div class="recharge-custom-row">' +
         '<span class="recharge-dollar">$</span>' +
-        '<input type="number" class="recharge-amount-input" min="' + minRecharge() + '" max="' + maxRecharge() + '" step="1" placeholder="Custom amount"/>' +
-        '<button type="button" class="recharge-go-btn" disabled>Recharge</button>' +
+        '<input type="number" class="recharge-amount-input" min="' + minRecharge() + '" max="' + maxRecharge() + '" step="1" placeholder="' + tr('Custom amount') + '" aria-label="' + tr('Custom amount') + '"/>' +
+        '<button type="button" class="recharge-go-btn" disabled>' + tr('Recharge') + '</button>' +
       '</div>' +
-      '<p class="recharge-estimate">Enter an amount between $' + minRecharge() + ' and $' + maxRecharge() + ' to see how many tokens you\'ll get.</p>';
+      '<p class="recharge-estimate">' + tr("Enter an amount between ${min} and ${max} to see how many tokens you'll get.", { min: minRecharge(), max: maxRecharge() }) + '</p>';
   }
 
   function startRecharge(amountUsd, jobId, btn) {
     // Restore the button's original label (it may contain HTML) on failure.
     var originalBtnHtml = btn ? btn.innerHTML : null;
-    if (btn) { btn.disabled = true; btn.textContent = 'Redirecting…'; }
+    if (btn) { btn.disabled = true; btn.textContent = tr('Redirecting…'); }
     // Every failure path (network error, non-JSON response, 12s timeout via
     // AbortController) resets the button and shows an error.
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -1201,17 +1244,17 @@
         if (res.ok && res.data && res.data.url) { location.href = res.data.url; }
         else {
           console.error('startRecharge failed:', res.data);
-          alert((res.data && res.data.error) || 'Checkout error. Please try again.');
-          if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml !== null ? originalBtnHtml : 'Recharge'; }
+          alert((res.data && res.data.error) || tr('Checkout error. Please try again.'));
+          if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml !== null ? originalBtnHtml : tr('Recharge'); }
         }
       })
       .catch(function (err) {
         if (timeoutId) clearTimeout(timeoutId);
         console.error('startRecharge failed:', err);
         alert(err && err.name === 'AbortError'
-          ? 'Checkout is taking too long to respond. Please try again in a moment.'
-          : 'Could not reach checkout right now. Please check your connection and try again.');
-        if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml !== null ? originalBtnHtml : 'Recharge'; }
+          ? tr('Checkout is taking too long to respond. Please try again in a moment.')
+          : tr('Could not reach checkout right now. Please check your connection and try again.'));
+        if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml !== null ? originalBtnHtml : tr('Recharge'); }
       });
   }
 
@@ -1227,10 +1270,12 @@
       var min = minRecharge(), max = maxRecharge();
       if (input.value && isFinite(v) && v >= min && v <= max) {
         goBtn.disabled = false;
-        estimate.textContent = '= ' + tokensForAmount(v) + ' tokens (~$' + pricePerToken().toFixed(2) + '/token)';
+        estimate.textContent = tr('= {n} tokens (~${p}/token)', { n: tokensForAmount(v), p: pricePerToken().toFixed(2) });
       } else {
         goBtn.disabled = true;
-        estimate.textContent = input.value ? ('Enter an amount between $' + min + ' and $' + max + '.') : ('Enter an amount between $' + min + ' and $' + max + ' to see how many tokens you\'ll get.');
+        estimate.textContent = input.value
+          ? tr('Enter an amount between ${min} and ${max}.', { min: min, max: max })
+          : tr("Enter an amount between ${min} and ${max} to see how many tokens you'll get.", { min: min, max: max });
       }
     });
     goBtn.addEventListener('click', function () { startRecharge(Number(input.value), jobId, goBtn); });
@@ -1239,7 +1284,7 @@
   function renderBuyTokens(containerId, jobId) {
     var area = document.getElementById(containerId);
     if (!area) return;
-    area.innerHTML = '<div class="buy-tokens-box"><p>Recharge to continue:</p>' + rechargeUIHTML() + '</div>';
+    area.innerHTML = '<div class="buy-tokens-box"><p>' + tr('Recharge to continue:') + '</p>' + rechargeUIHTML() + '</div>';
     wireRechargeUI(area, jobId);
   }
 
@@ -1279,7 +1324,7 @@
       }
       applyLogoAvailability();
       renderWelcome();
-      if (state.toolId && !(TOOLS[state.toolId].isLogo && !logoOn())) { nextStep(); }
+      if (state.toolId && TOOLS[state.toolId] && !isSoon(TOOLS[state.toolId])) { nextStep(); }
 
       var params = new URLSearchParams(location.search);
 
