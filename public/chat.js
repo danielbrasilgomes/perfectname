@@ -1,4 +1,4 @@
-// Config-driven guided chat. One engine, six tools (5 name generators + logo).
+// Config-driven guided chat. One engine, five tools (4 name generators + password).
 // Each tool declares its own question steps; the engine walks the user
 // through them as chat bubbles, then calls the backend and renders results.
 
@@ -11,39 +11,6 @@
   // step.optional: if true, a "Skip" button is shown
   // ────────────────────────────────────────────────────────────────
   var TOOLS = {
-    logo: {
-      label: 'Logo Generator',
-      icon: '🎨',
-      featured: true,
-      wide: true,
-      requiresAuth: true,
-      tagline: 'AI logo in seconds — our flagship tool',
-      intro: "Let's design your logo. What's your brand or business name, and what does it do?",
-      steps: [
-        { key: 'desc', type: 'text', question: "What's your brand name and what does it do?", placeholder: 'e.g. "Solara" — a solar panel installation company', required: true },
-        { key: 'industry', type: 'pills', question: 'What industry is it in?', optional: true, options: [
-          'Technology','E-commerce / Retail','Health & Wellness','Food & Beverage','Finance & Consulting',
-          'Beauty & Fashion','Education','Real Estate','Marketing & Agency','Creative & Design','Travel & Hospitality','Other'
-        ]},
-        { key: 'style', type: 'pills', question: 'What visual style do you want?', options: [
-          { l: 'Any', v: 'any' }, { l: 'Flat vector', v: 'flat' },
-          { l: 'Black & White', v: 'bw' },
-          { l: 'Colorful', v: 'colorful' },
-          { l: '3D / Metallic', v: 'metallic' }
-        ]},
-        { key: 'tone', type: 'pills', question: 'What brand tone?', options: [
-          { l: 'Professional', v: 'professional' }, { l: 'Playful', v: 'playful' }, { l: 'Bold', v: 'bold & edgy' },
-          { l: 'Minimal', v: 'minimal & elegant' }, { l: 'Trustworthy', v: 'trustworthy' },
-          { l: 'Innovative', v: 'innovative' }, { l: 'Warm', v: 'warm & friendly' }
-        ]},
-        { key: 'colors', type: 'text', optional: true, question: 'Any specific colors you want in the palette?', placeholder: 'e.g. "navy blue and gold" or "shades of green" — up to 2-3 colors works best, leave blank and we\'ll choose' },
-        { key: 'slogan', type: 'text', question: 'Any slogan or tagline to include? (optional)', optional: true, placeholder: 'e.g. "Power the future"' },
-        { key: 'details', type: 'text', long: true, optional: true, question: 'Anything else we should know? (colors you love or hate, brands you admire, symbols that matter to you…)', placeholder: 'Optional — the more you tell us, the more on-target the result' }
-      ],
-      // Logo generation is handled separately (background job + polling +
-      // watermarked preview + paid unlock) — see LogoFlow below.
-      isLogo: true
-    },
     business: {
       label: 'Business Name Generator',
       icon: '🏢',
@@ -68,7 +35,7 @@
       ],
       // Prompt is built on the server (functions/_lib/naming.js).
       run: function (a, lang) {
-        return callNames(this.id, a, lang).then(function (names) { return { kind: 'names', names: names }; });
+        return callNames(this.id, a, lang).then(function (r) { return { kind: 'names', names: r.names, intro: r.intro }; });
       }
     },
 
@@ -99,7 +66,7 @@
       ],
       // Prompt is built on the server (functions/_lib/naming.js).
       run: function (a, lang) {
-        return callNames(this.id, a, lang).then(function (names) { return { kind: 'baby-names', names: names }; });
+        return callNames(this.id, a, lang).then(function (r) { return { kind: 'baby-names', names: r.names, intro: r.intro }; });
       }
     },
 
@@ -126,7 +93,7 @@
       ],
       // Prompt is built on the server (functions/_lib/naming.js).
       run: function (a, lang) {
-        return callNames(this.id, a, lang).then(function (names) { return { kind: 'names', names: names }; });
+        return callNames(this.id, a, lang).then(function (r) { return { kind: 'names', names: r.names, intro: r.intro }; });
       }
     },
 
@@ -154,7 +121,7 @@
       ],
       // Prompt is built on the server (functions/_lib/naming.js).
       run: function (a, lang) {
-        return callNames(this.id, a, lang).then(function (names) { return { kind: 'names', names: names }; });
+        return callNames(this.id, a, lang).then(function (r) { return { kind: 'names', names: r.names, intro: r.intro }; });
       }
     },
 
@@ -189,16 +156,6 @@
         for (var i = 0; i < len; i++) pw += charset[arr[i] % charset.length];
         return Promise.resolve({ kind: 'password', password: pw });
       }
-    },
-
-    // Shown as "Soon…" until the avatar engine ships; selecting it only shows a note.
-    avatar: {
-      label: 'Avatar Generator',
-      icon: '🧑‍🎨',
-      tagline: 'AI profile pictures for socials and brands',
-      wide: true,
-      soon: true,
-      steps: []
     }
   };
 
@@ -247,11 +204,6 @@
     answers: {},
     messages: [],      // {role:'assistant'|'user', html}
     pendingAction: null, // fn to run once authenticated
-    // attempts: generation attempts made so far this conversation (display
-    // only). freeRemaining: free generations left on the ACCOUNT (lifetime
-    // total, from the server — see functions/start-logo.js and _lib/pricing.js
-    // LOGO_LIFETIME_FREE_GENERATIONS), not per-conversation.
-    logo: { jobId: null, previewToken: null, unlocked: false, attempts: 0, freeRemaining: null, lastAnswers: null },
     // Once a name tool's first batch is shown, the composer stays live for
     // free-text follow-ups ("more like this", "shorter", …) instead of the
     // conversation just ending — see NameChat below.
@@ -264,7 +216,7 @@
     signupInviteShown: false
   };
 
-  // ── Supabase init (mirrors logo-generator/index.html pattern) ──
+  // ── Supabase init ──
   function initSupabase() {
     if (sb) return Promise.resolve(sb);
     return fetch('/api/get-config').then(function (r) { return r.json(); })
@@ -281,13 +233,12 @@
           updateAuthUI();
           if (currentUser && wasAnon) {
             closeAuth();
-            refreshTokenCount();
             loadHistory();
             if (state.pendingAction) { var fn = state.pendingAction; state.pendingAction = null; fn(); }
           }
         });
         updateAuthUI();
-        if (currentUser) { refreshTokenCount(); loadHistory(); }
+        if (currentUser) { loadHistory(); }
         return sb;
       })
       .catch(function (e) { console.error('Supabase init failed', e); });
@@ -323,29 +274,17 @@
   function updateAuthUI() {
     var loginBtn = document.getElementById('nav-login-btn');
     var logoutBtn = document.getElementById('logout-btn');
-    var tokenBar = document.getElementById('token-bar');
     var historyEmpty = document.getElementById('history-empty');
     if (currentUser) {
       var name = getDisplayName(currentUser);
-      if (loginBtn) { loginBtn.textContent = name; loginBtn.classList.add('signed-in'); loginBtn.onclick = function () { location.href = 'logo-generator/dashboard/index.html'; }; }
+      if (loginBtn) { loginBtn.textContent = name; loginBtn.classList.add('signed-in'); loginBtn.onclick = null; }
       if (logoutBtn) logoutBtn.style.display = 'inline-flex';
-      if (tokenBar) tokenBar.style.display = logoOn() ? 'flex' : 'none';
       if (historyEmpty) historyEmpty.style.display = 'none';
     } else {
       if (loginBtn) { loginBtn.textContent = tr('Login'); loginBtn.classList.remove('signed-in'); loginBtn.onclick = function () { openAuth(); return false; }; }
       if (logoutBtn) logoutBtn.style.display = 'none';
-      if (tokenBar) tokenBar.style.display = 'none';
       if (historyEmpty) historyEmpty.style.display = 'block';
     }
-  }
-
-  function refreshTokenCount() {
-    if (!currentUser || !sb) return;
-    sb.from('profiles').select('tokens_balance').eq('id', currentUser.id).single()
-      .then(function (r) {
-        var el = document.getElementById('token-count');
-        if (el) el.textContent = (r.data && r.data.tokens_balance) || 0;
-      });
   }
 
   // ── Auth modal ──
@@ -420,26 +359,6 @@
     wrap.style.display = useful ? '' : 'none';
   }
 
-  // The logo generator can be switched off on the server (LOGO_GENERATOR_ENABLED).
-  // While it is off the tool is shown as "coming soon" and nothing is charged.
-  function logoOn() { return !!(cfgCache && cfgCache.logoEnabled); }
-
-  // A tool is "soon" when it has not shipped yet (avatar) or when the logo
-  // generator is switched off on the server.
-  function isSoon(tool) { return !!tool.soon || (!!tool.isLogo && !logoOn()); }
-
-  function showSoon(tool) {
-    var p = document.createElement('p');
-    p.className = 'soon-note';
-    p.innerHTML = tr(tool.isLogo ? 'logo_soon_html' : 'avatar_soon_html');
-    addBubble('assistant', p);
-  }
-
-  function applyLogoAvailability() {
-    var pill = document.getElementById('token-bar');
-    if (pill) pill.style.display = logoOn() ? '' : 'none';
-  }
-
   // ── Tool picker (first assistant message) ──
   function renderWelcome() {
     thread().innerHTML = '';
@@ -462,11 +381,8 @@
       var t = TOOLS[id];
       var card = document.createElement('button');
       card.type = 'button';
-      var soon = isSoon(t);
-      card.className = 'tool-card-chat' + (t.featured ? ' featured' : '') + (t.wide ? ' wide' : '') + (soon ? ' soon' : '');
-      if (soon) card.setAttribute('aria-disabled', 'true');
+      card.className = 'tool-card-chat';
       card.innerHTML =
-        (soon ? '<span class="tool-card-badge">' + tr('Soon…') + '</span>' : (t.featured ? '<span class="tool-card-badge">' + tr('★ Flagship') + '</span>' : '')) +
         '<span class="tcc-icon">' + t.icon + '</span>' +
         '<span class="tcc-name">' + t.label + '</span>' +
         '<span class="tcc-tag">' + t.tagline + '</span>';
@@ -478,44 +394,62 @@
 
   function selectTool(id) {
     var t = TOOLS[id];
-    if (isSoon(t)) { showSoon(t); return; }
-    function proceed() {
-      state.toolId = id;
-      state.stepIndex = -1;
-      state.answers = {};
-      state.logo = { jobId: null, previewToken: null, unlocked: false, attempts: 0, freeRemaining: null, lastAnswers: null };
-      state.signupInviteShown = false;
-      addUserText(t.icon + ' ' + t.label);
-      var intro = document.createElement('p');
-      intro.textContent = t.intro;
-      addBubble('assistant', intro);
-      state.messages.push({ role: 'assistant', text: t.intro });
-      updateComposerVisibility();
-      nextStep();
-    }
-    // Only the Logo Generator requires an account — the name/password
-    // tools are free to use, matching the pricing model (logo is the
-    // only paid tool, so it's the only one gated behind login).
-    if (t.requiresAuth) { requireAuth(proceed); } else { proceed(); }
+    if (!t) return;
+    state.toolId = id;
+    state.stepIndex = -1;
+    state.answers = {};
+    state.signupInviteShown = false;
+    addUserText(t.icon + ' ' + t.label);
+    var intro = document.createElement('p');
+    intro.textContent = t.intro;
+    addBubble('assistant', intro);
+    state.messages.push({ role: 'assistant', text: t.intro });
+    updateComposerVisibility();
+    nextStep();
   }
   window.PN_selectTool = selectTool;
 
   // ── Guided steps ──
   function currentTool() { return state.toolId ? TOOLS[state.toolId] : null; }
 
-  function nextStep() {
+  // Short, varied reactions between questions so the guided chat feels like
+  // talking to a person. Picked locally (no AI call, no delay); never the
+  // same phrase twice in a row.
+  var REACTIONS = {
+    pick: ['Good choice!', 'Makes sense.', 'Love that.', "Great — let's go that way.", 'Nice pick.', 'Perfect.'],
+    text: ['Got it.', 'Sounds great.', 'Nice — that helps a lot.', 'Love the idea.'],
+    skip: ['No problem, moving on.', 'All good — we can skip that.']
+  };
+  var lastReaction = '';
+  function pickReaction(kind) {
+    var list = REACTIONS[kind] || REACTIONS.pick;
+    var choice = list[Math.floor(Math.random() * list.length)];
+    if (choice === lastReaction && list.length > 1) choice = list[(list.indexOf(choice) + 1) % list.length];
+    lastReaction = choice;
+    return tr(choice);
+  }
+
+  function nextStep(reaction) {
     var t = currentTool();
     if (!t) return;
     state.stepIndex++;
-    if (state.stepIndex >= t.steps.length) { runGeneration(); return; }
-    renderStep(t.steps[state.stepIndex]);
+    if (state.stepIndex >= t.steps.length) { runGeneration(reaction); return; }
+    renderStep(t.steps[state.stepIndex], reaction);
   }
 
-  function renderStep(step) {
+  function reactionNode(text) {
+    var r = document.createElement('span');
+    r.className = 'step-react';
+    r.textContent = text + ' ';
+    return r;
+  }
+
+  function renderStep(step, reaction) {
     var box = document.createElement('div');
     var q = document.createElement('p');
     q.style.margin = '0 0 10px';
-    q.textContent = step.question;
+    if (reaction) q.appendChild(reactionNode(reaction));
+    q.appendChild(document.createTextNode(step.question));
     box.appendChild(q);
 
     if (step.type === 'pills') {
@@ -594,16 +528,22 @@
     // freeze the step UI so it can't be re-answered
     if (state.activeStepBubble) state.activeStepBubble.querySelectorAll('button, input, textarea').forEach(function (el) { el.disabled = true; });
     addUserText(label);
-    nextStep();
+    var empty = value === '' || (Array.isArray(value) && !value.length);
+    nextStep(pickReaction(empty ? 'skip' : (step.type === 'text' ? 'text' : 'pick')));
   }
 
   // ── Generation ──
   // Follow-ups resend the validated answers; the server rebuilds the compact
   // brief from them (functions/_lib/naming.js buildBrief()).
-  function runGeneration() {
+  function runGeneration(reaction) {
     var t = currentTool();
-    if (t.isLogo) { LogoFlow.checkAndStart(state.answers); return; }
-
+    if (reaction) {
+      var lead = document.createElement('p');
+      lead.style.margin = '0';
+      lead.appendChild(reactionNode(reaction));
+      lead.appendChild(document.createTextNode(t.id === 'password' ? tr('Here it comes.') : tr('Give me a second — thinking of names for you…')));
+      addBubble('assistant', lead);
+    }
     var thinking = addBubble('assistant', thinkingNode());
     t.run(state.answers, LANG).then(function (res) {
       thinking.parentNode.remove();
@@ -628,7 +568,7 @@
       addBubble('assistant', '<p style="color:#DC2626">' + tr('Something went wrong generating that.') + ' <button class="step-go-btn" onclick="PN_retryTool()">' + tr('Try again') + '</button></p>');
     });
   }
-  window.PN_retryTool = function () { state.stepIndex = currentTool().steps.length - 1; runGeneration(); };
+  window.PN_retryTool = function () { state.stepIndex = currentTool().steps.length; runGeneration(); };
 
   function thinkingNode() {
     var d = document.createElement('div');
@@ -655,6 +595,12 @@
     }
     // names / baby-names share a grid of cards
     var wrap = document.createElement('div');
+    if (res.intro) {
+      var introP = document.createElement('p');
+      introP.className = 'names-intro';
+      introP.textContent = res.intro;
+      wrap.appendChild(introP);
+    }
     var grid = document.createElement('div');
     grid.className = 'names-grid-chat';
     // Domain check (dns.google) and the Namecheap affiliate link are shown only
@@ -704,11 +650,7 @@
         '<a class="aff-card-chat" href="https://namecheap.pxf.io/perfectname?query=' + encodeURIComponent(topSlug + '.com') + '" target="_blank" rel="noopener sponsored">' +
           '<span class="aff-title">' + tr('🌐 Check domain availability') + '</span>' +
           '<span class="aff-desc">' + tr('See if your name is available as a .com — from $8.88/yr on Namecheap.') + '</span>' +
-        '</a>' +
-        (!logoOn() ? '' : '<a class="aff-card-chat" href="#" onclick="PN_newChat();PN_selectTool(\'logo\');return false;">' +
-          '<span class="aff-title">' + tr('🎨 Create a matching logo') + '</span>' +
-          '<span class="aff-desc">' + tr('Turn this name into a brand — generate a logo to go with it.') + '</span>' +
-        '</a>');
+        '</a>';
       affWrap.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-top:12px';
       wrap.appendChild(affWrap);
     }
@@ -779,13 +721,12 @@
   }
   window.PN_newChat = function () {
     state.toolId = null; state.stepIndex = -1; state.answers = {}; state.messages = [];
-    state.logo = { jobId: null, previewToken: null, unlocked: false, attempts: 0, freeRemaining: null, lastAnswers: null };
     state.chatMode = false; state.chatAnswers = null; state.chatAvoid = [];
     state.signupInviteShown = false;
     renderWelcome();
   };
 
-  // ── Open-ended follow-up chat for the 4 name tools (not password/logo) ──
+  // ── Open-ended follow-up chat for the 4 name tools (not password) ──
   // Powers "give me more", "shorter", chip taps, etc. after the first batch
   // — see functions/chat-continue.js for the server side of this.
   var NameChat = {
@@ -803,7 +744,7 @@
           if (!names || !names.length) throw new Error('No names returned');
           var kind = toolId === 'baby' ? 'baby-names' : 'names';
           state.chatAvoid = state.chatAvoid.concat(names.map(function (n) { return n.name; })).slice(-60);
-          renderResult({ kind: kind, names: names });
+          renderResult({ kind: kind, names: names, intro: data.intro || '' });
           saveConversation();
         })
         .catch(function () {
@@ -827,9 +768,7 @@
     var input = document.getElementById('composer-input');
     var text = input.value.trim();
     if (!text) return;
-    // Only the Logo Generator tool requires an account — auth (when
-    // needed) is already gated at selectTool()/LogoFlow.start(), so
-    // typing into the composer never needs its own auth check here.
+    // Every tool is free to use without an account.
     if (!state.toolId) {
       addUserText(text);
       var hint = document.createElement('div');
@@ -839,10 +778,8 @@
       Object.keys(TOOLS).forEach(function (id) {
         var t = TOOLS[id];
         var card = document.createElement('button');
-        var soonInline = isSoon(t);
-        card.type = 'button'; card.className = 'tool-card-chat' + (t.featured ? ' featured' : '') + (t.wide ? ' wide' : '') + (soonInline ? ' soon' : '');
-        if (soonInline) card.setAttribute('aria-disabled', 'true');
-        card.innerHTML = (soonInline ? '<span class="tool-card-badge">' + tr('Soon…') + '</span>' : '') + '<span class="tcc-icon">' + t.icon + '</span><span class="tcc-name">' + t.label + '</span>';
+        card.type = 'button'; card.className = 'tool-card-chat';
+        card.innerHTML = '<span class="tcc-icon">' + t.icon + '</span><span class="tcc-name">' + t.label + '</span>';
         card.addEventListener('click', function () { selectTool(id); });
         grid.appendChild(card);
       });
@@ -925,390 +862,11 @@
     });
   }
 
-  // ── Logo flow: background job + polling + watermarked preview + paid unlock ──
-  // The Ideogram prompt is built on the server from the validated answers
-  // (functions/_lib/logo.js) — the browser never sees or sends it.
-  var LogoFlow = {
-    // Entry point from the guided steps: run the one-round brief-quality
-    // check first (see logo-brief-check.js), then generate. Capped to a
-    // single clarifying question so this can never turn into an endless
-    // back-and-forth before the client sees anything.
-    checkAndStart: function (a) {
-      requireAuth(function () {
-        if (a.__briefChecked) { LogoFlow.start(a); return; }
-        var thinking = addBubble('assistant', thinkingNode());
-        authFetch('/api/logo-brief-check', { answers: a })
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            thinking.parentNode.remove();
-            a.__briefChecked = true;
-            if (res.ready === false && res.question) { LogoFlow.askClarifyingQuestion(a, res.question); }
-            else { LogoFlow.start(a); }
-          })
-          .catch(function () { thinking.parentNode.remove(); a.__briefChecked = true; LogoFlow.start(a); }); // fail open
-      });
-    },
-    askClarifyingQuestion: function (a, question) {
-      var box = document.createElement('div');
-      var q = document.createElement('p');
-      q.style.margin = '0 0 10px';
-      q.textContent = question;
-      box.appendChild(q);
-      var inputWrap = document.createElement('div');
-      inputWrap.className = 'step-text-wrap';
-      var input = document.createElement('input');
-      input.type = 'text'; input.className = 'step-text-input'; input.placeholder = tr('Your answer…');
-      var go = document.createElement('button');
-      go.type = 'button'; go.className = 'step-go-btn'; go.textContent = tr('Continue →');
-      function submit(v) {
-        box.querySelectorAll('button, input').forEach(function (el) { el.disabled = true; });
-        addUserText(v || tr('(skipped)'));
-        if (v) a.details = (a.details ? a.details + ' ' : '') + v;
-        LogoFlow.start(a);
-      }
-      go.addEventListener('click', function () { submit(input.value.trim()); });
-      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(input.value.trim()); });
-      inputWrap.appendChild(input); inputWrap.appendChild(go);
-      box.appendChild(inputWrap);
-      var skip = document.createElement('button');
-      skip.type = 'button'; skip.className = 'step-skip-btn'; skip.textContent = tr('Skip');
-      skip.addEventListener('click', function () { submit(''); });
-      box.appendChild(skip);
-      addBubble('assistant', box);
-    },
-    // Every attempt (free or paid) goes through /api/start-logo, which decides
-    // free vs paid on the server (lifetime per-account allowance).
-    start: function (a) {
-      requireAuth(function () { LogoFlow.gateThenGenerate(a); });
-    },
-    // One server call does everything: validates the answers, builds the
-    // prompt, spends the attempt (free allowance first, then 1 token) in a
-    // single database transaction, creates the job and starts the
-    // background generation. See functions/start-logo.js.
-    gateThenGenerate: function (a) {
-      var thinking = addBubble('assistant', logoThinkingNode());
-      authFetch('/api/start-logo', { answers: a })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-        .then(function (res) {
-          if (res.ok) {
-            if (!res.data.free) refreshTokenCount();
-            state.logo.attempts++;
-            state.logo.freeRemaining = res.data.free ? res.data.freeRemaining : 0;
-            state.logo.jobId = res.data.jobId;
-            state.logo.lastAnswers = a;
-            pollJob(res.data.jobId, thinking);
-            return;
-          }
-          thinking.parentNode.remove();
-          if (res.data.code === 'NO_TOKENS') {
-            var boxId = 'buy-tokens-' + (state.logo.attempts + 1);
-            var wrap = document.createElement('div');
-            wrap.innerHTML =
-              '<p>' + tr("You're out of free generations and tokens.") + '</p>' +
-              '<p style="font-size:.85rem;color:var(--muted);margin:6px 0 12px">' + tr('Buy tokens to keep generating.') + '</p>' +
-              '<div id="' + boxId + '"></div>';
-            addBubble('assistant', wrap);
-            renderBuyTokens(boxId, null);
-          } else {
-            addBubble('assistant', errorNode(tr('Could not start your logo.'), res.data.error));
-          }
-        })
-        .catch(function () {
-          thinking.parentNode.remove();
-          addBubble('assistant', errorNode(tr('Could not reach the server. Please check your connection.')));
-        });
-    },
-    // "Generate a different version" from the preview — same answers,
-    // goes back through the free/paid attempt gate (not the brief-check,
-    // that already ran once for this conversation).
-    regenerate: function () {
-      LogoFlow.start(state.logo.lastAnswers || state.answers);
-    },
-    resumeUnlock: function (jobId) {
-      // Just came back from a Stripe checkout — the page reloaded fresh,
-      // so first rebuild the preview bubble from the saved job, then
-      // retry the unlock a few times while the webhook catches up.
-      initSupabase().then(function () {
-        requireAuth(function () {
-          sb.from('logo_jobs').select('*').eq('id', jobId).single().then(function (r) {
-            if (!r.data || r.data.status !== 'done') {
-              addBubble('assistant', errorNode(tr('Could not find that logo job — it may have expired.')));
-              return;
-            }
-            thread().innerHTML = '';
-            thread().classList.remove('centered');
-            renderLogoPreview(jobId, r.data.preview_base64);
-            unlockLogo(jobId, 5);
-          });
-        });
-      });
-    }
-  };
-
-  function logoThinkingNode() {
-    var d = document.createElement('div');
-    d.innerHTML = '<div class="thinking"></div><p style="margin:8px 0 0;font-size:.82rem;color:var(--muted)">' + tr('Designing your logo — this can take up to a minute…') + '</p>';
-    return d;
-  }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  // msg: user-facing headline. detail: optional raw error text (Supabase/Ideogram
-  // message) shown as a small technical line underneath, to help debugging without
-  // digging through devtools/logs — plus a real retry AND an escape hatch back to
-  // the tool picker, so a repeated failure never leaves the chat feeling stuck.
-  function errorNode(msg, detail) {
-    var extra = detail ? '<br><span style="font-size:.72rem;color:var(--muted)">' + escapeHtml(detail) + '</span>' : '';
-    return '<p style="color:#DC2626;margin:0 0 10px">' + msg + extra + '</p>' +
-      '<div style="display:flex;gap:8px"><button class="step-go-btn" onclick="PN_retryTool()">' + tr('Try again') + '</button>' +
-      '<button class="step-skip-btn" onclick="PN_newChat()">' + tr('Start over') + '</button></div>';
-  }
-
-  function pollJob(jobId, thinkingBubble) {
-    var attempts = 0;
-    var iv = setInterval(function () {
-      attempts++;
-      sb.from('logo_jobs').select('*').eq('id', jobId).single().then(function (r) {
-        if (!r.data) return;
-        if (r.data.status === 'done') {
-          clearInterval(iv);
-          thinkingBubble.parentNode.remove();
-          renderLogoPreview(jobId, r.data.preview_base64);
-          // Save as soon as there is a preview to show, so it appears in "Recent".
-          saveConversation();
-        } else if (r.data.status === 'error') {
-          clearInterval(iv);
-          thinkingBubble.parentNode.remove();
-          addBubble('assistant', errorNode(tr('Something went wrong generating your logo.'), r.data.error));
-        } else if (attempts > 60) { // ~90s
-          clearInterval(iv);
-          thinkingBubble.parentNode.remove();
-          addBubble('assistant', errorNode(tr('This is taking longer than expected.')));
-        }
-      });
-    }, 1500);
-  }
-
-  // "Brand Essentials" grid: one clickable card per scene, each with a
-  // thumbnail and a title/subtitle.
-  var MOCKUP_SCENES = [
-    { cls: 'mockup-card', title: 'Business Card', sub: 'How it looks printed' },
-    { cls: 'mockup-email', title: 'Email Signature', sub: 'How it looks in your inbox' },
-    { cls: 'mockup-social', title: 'Social Media', sub: 'How it looks as a profile pic' }
-  ];
-  window.openMockupLightbox = function (cls, src) {
-    var overlay = document.createElement('div');
-    overlay.className = 'mockup-lightbox-overlay';
-    overlay.innerHTML =
-      '<div class="mockup-lightbox-box mockup-thumb ' + cls + '"><img class="mockup-logo-img" draggable="false" src="' + src + '"/><div class="img-shield"></div></div>' +
-      '<button class="mockup-lightbox-close" aria-label="Close">✕</button>';
-    overlay.addEventListener('click', function (e) {
-      if (e.target === overlay || e.target.classList.contains('mockup-lightbox-close')) overlay.remove();
-    });
-    // Deterrent only (see chat.css .img-shield comment) — blocks the
-    // right-click menu on the enlarged preview too.
-    overlay.querySelector('.img-shield').addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    document.body.appendChild(overlay);
-  };
-
-  function renderLogoPreview(jobId, base64) {
-    var src = 'data:image/png;base64,' + base64;
-    // Element ids are suffixed with jobId because several preview bubbles can
-    // be on screen at once. freeRemaining is the lifetime per-account count
-    // returned by the server; null (unknown) is treated as 0.
-    var remaining = typeof state.logo.freeRemaining === 'number' ? state.logo.freeRemaining : 0;
-    var gridHtml = MOCKUP_SCENES.map(function (s) {
-      return '<div class="mockup-item" tabindex="0" role="button" aria-label="' + tr('View {title} preview larger', { title: tr(s.title) }) + '" data-cls="' + s.cls + '">' +
-        '<div class="mockup-thumb ' + s.cls + '"><img class="mockup-logo-img" draggable="false" src="' + src + '"/><div class="img-shield"></div></div>' +
-        '<div class="mockup-caption"><span class="mt">' + tr(s.title) + '</span><span class="ms">' + tr(s.sub) + '</span></div>' +
-      '</div>';
-    }).join('');
-    var wrap = document.createElement('div');
-    wrap.className = 'logo-preview-wrap';
-    wrap.innerHTML =
-      '<p style="margin:0 0 12px">' + tr("Here's a preview — see how it looks in context (tap any card to see it bigger):") + '</p>' +
-      '<div class="mockup-grid">' + gridHtml + '</div>' +
-      '<div class="logo-cta-row">' +
-        '<button class="logo-cta-primary" id="logo-unlock-btn-' + jobId + '">' + secureLabel() + '</button>' +
-        '<span class="logo-cta-note">' + tr('${price} ({tokens} tokens) · saved for 3 days · add permanent storage at checkout', { price: unlockPriceUsd(), tokens: unlockCostTokens() }) + '</span>' +
-      '</div>' +
-      '<div style="margin-top:8px">' +
-        '<button class="step-skip-btn" id="logo-regen-btn-' + jobId + '">' + tr('🔁 Generate a different version') + '</button>' +
-        '<span style="font-size:.72rem;color:var(--muted);margin-left:8px">' +
-          (remaining > 0 ? tr(remaining === 1 ? '{n} free generation left on your account' : '{n} free generations left on your account', { n: remaining }) : tr('Next generation uses 1 token')) +
-        '</span>' +
-      '</div>' +
-      '<div id="logo-unlock-area-' + jobId + '"></div>';
-    addBubble('assistant', wrap);
-    wrap.querySelectorAll('.mockup-item').forEach(function (item) {
-      function open() { openMockupLightbox(item.getAttribute('data-cls'), src); }
-      item.addEventListener('click', open);
-      item.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-      // Deterrent against right-click "Save image as" on the watermarked
-      // preview. The click still bubbles up to `open`, so the card still opens
-      // the lightbox.
-      var shield = item.querySelector('.img-shield');
-      if (shield) shield.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    });
-    wrap.querySelector('#logo-unlock-btn-' + jobId).addEventListener('click', function () { unlockLogo(jobId); });
-    wrap.querySelector('#logo-regen-btn-' + jobId).addEventListener('click', function (e) {
-      e.target.disabled = true;
-      LogoFlow.regenerate();
-    });
-  }
-
-  function unlockLogo(jobId, retriesLeft) {
-    var btn = document.getElementById('logo-unlock-btn-' + jobId);
-    if (btn) { btn.disabled = true; btn.textContent = tr('Securing your logo…'); }
-    authFetch('/api/unlock-logo', { jobId: jobId }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
-      .then(function (res) {
-        if (res.ok) {
-          refreshTokenCount();
-          var area = document.getElementById('logo-unlock-area-' + jobId);
-          if (area) area.innerHTML =
-            '<div class="logo-unlocked"><img src="' + escapeHtml(res.data.url) + '"/><p>' + tr('secured_html') + '</p></div>';
-          if (btn) btn.style.display = 'none';
-          saveConversation();
-        } else if (res.data.code === 'NO_TOKENS') {
-          if (retriesLeft && retriesLeft > 0) {
-            // Coming back from checkout — the Stripe webhook may still be
-            // in flight. Wait a moment and try again before giving up.
-            setTimeout(function () { unlockLogo(jobId, retriesLeft - 1); }, 2000);
-          } else {
-            // Explain why the unlock stopped and point at the recharge box.
-            if (btn) {
-              btn.textContent = (typeof res.data.tokensHave === 'number')
-                ? tr('Need {need} tokens (you have {have}) — recharge below ↓', { need: res.data.tokensNeeded, have: res.data.tokensHave })
-                : tr('Not enough tokens — recharge below ↓');
-            }
-            renderBuyTokens('logo-unlock-area-' + jobId, jobId);
-          }
-        } else {
-          if (btn) { btn.disabled = false; btn.textContent = secureLabel(); }
-          var area2 = document.getElementById('logo-unlock-area-' + jobId);
-          if (area2) area2.innerHTML = '<p style="color:#DC2626;font-size:.85rem">' + escapeHtml(res.data.error || tr('Could not unlock right now.')) + '</p>';
-        }
-      }).catch(function () {
-        if (btn) { btn.disabled = false; btn.textContent = secureLabel(); }
-      });
-  }
-  function secureLabel() { return tr('🔓 Secure Your Logo — ${price}', { price: unlockPriceUsd() }); }
-
-  // containerId: element to render the recharge UI into (each preview bubble
-  // has its own). jobId: the logo job to resume after checkout, or null.
-  // "Pay what you want": the user picks a dollar amount and sees how many
-  // tokens it buys. The rate comes from /api/get-config (cfgCache); the
-  // server recomputes it at checkout. Used by the inline bubble (rechargeUI)
-  // and the header modal (openTokensModal).
-  function pricePerToken() { return (cfgCache && cfgCache.pricePerToken) || 0.5; }
-  function suggestedAmounts() { return (cfgCache && cfgCache.suggestedAmountsUsd) || [5, 10, 20]; }
-  function minRecharge() { return (cfgCache && cfgCache.minRechargeUsd) || 5; }
-  function maxRecharge() { return (cfgCache && cfgCache.maxRechargeUsd) || 300; }
-  function tokensForAmount(usd) { return Math.floor(usd / pricePerToken()); }
-  // What unlocking a chosen logo (removing the watermark) costs — see
-  // functions/_lib/pricing.js. Read from the server via /api/get-config so the
-  // displayed cost always matches what unlock-logo.js actually charges.
-  function unlockCostTokens() { return (cfgCache && cfgCache.unlockCostTokens) || 30; }
-  function unlockPriceUsd() { return (cfgCache && cfgCache.unlockPriceUsd) || 15; }
-
-  function rechargeUIHTML() {
-    var suggestHtml = suggestedAmounts().map(function (usd) {
-      return '<button class="recharge-suggest-btn" data-amount="' + usd + '">$' + usd + '<br><small>' + tr('≈{n} tokens', { n: tokensForAmount(usd) }) + '</small></button>';
-    }).join('');
-    return '<div class="recharge-suggest-row">' + suggestHtml + '</div>' +
-      '<div class="recharge-custom-row">' +
-        '<span class="recharge-dollar">$</span>' +
-        '<input type="number" class="recharge-amount-input" min="' + minRecharge() + '" max="' + maxRecharge() + '" step="1" placeholder="' + tr('Custom amount') + '" aria-label="' + tr('Custom amount') + '"/>' +
-        '<button type="button" class="recharge-go-btn" disabled>' + tr('Recharge') + '</button>' +
-      '</div>' +
-      '<p class="recharge-estimate">' + tr("Enter an amount between ${min} and ${max} to see how many tokens you'll get.", { min: minRecharge(), max: maxRecharge() }) + '</p>';
-  }
-
-  function startRecharge(amountUsd, jobId, btn) {
-    // Restore the button's original label (it may contain HTML) on failure.
-    var originalBtnHtml = btn ? btn.innerHTML : null;
-    if (btn) { btn.disabled = true; btn.textContent = tr('Redirecting…'); }
-    // Every failure path (network error, non-JSON response, 12s timeout via
-    // AbortController) resets the button and shows an error.
-    var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
-    // Redirect URLs are built on the server (no open redirect).
-    authFetch('/api/create-checkout', { amountUsd: amountUsd, jobId: jobId }, controller ? controller.signal : undefined).then(function (r) {
-        return r.json().then(function (d) { return { ok: r.ok, data: d }; })
-          .catch(function () { throw new Error('Checkout returned an unexpected response (status ' + r.status + ').'); });
-      })
-      .then(function (res) {
-        if (timeoutId) clearTimeout(timeoutId);
-        if (res.ok && res.data && res.data.url) { location.href = res.data.url; }
-        else {
-          console.error('startRecharge failed:', res.data);
-          alert((res.data && res.data.error) || tr('Checkout error. Please try again.'));
-          if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml !== null ? originalBtnHtml : tr('Recharge'); }
-        }
-      })
-      .catch(function (err) {
-        if (timeoutId) clearTimeout(timeoutId);
-        console.error('startRecharge failed:', err);
-        alert(err && err.name === 'AbortError'
-          ? tr('Checkout is taking too long to respond. Please try again in a moment.')
-          : tr('Could not reach checkout right now. Please check your connection and try again.'));
-        if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml !== null ? originalBtnHtml : tr('Recharge'); }
-      });
-  }
-
-  function wireRechargeUI(area, jobId) {
-    area.querySelectorAll('.recharge-suggest-btn').forEach(function (b) {
-      b.addEventListener('click', function () { startRecharge(Number(b.getAttribute('data-amount')), jobId, b); });
-    });
-    var input = area.querySelector('.recharge-amount-input');
-    var goBtn = area.querySelector('.recharge-go-btn');
-    var estimate = area.querySelector('.recharge-estimate');
-    input.addEventListener('input', function () {
-      var v = Number(input.value);
-      var min = minRecharge(), max = maxRecharge();
-      if (input.value && isFinite(v) && v >= min && v <= max) {
-        goBtn.disabled = false;
-        estimate.textContent = tr('= {n} tokens (~${p}/token)', { n: tokensForAmount(v), p: pricePerToken().toFixed(2) });
-      } else {
-        goBtn.disabled = true;
-        estimate.textContent = input.value
-          ? tr('Enter an amount between ${min} and ${max}.', { min: min, max: max })
-          : tr("Enter an amount between ${min} and ${max} to see how many tokens you'll get.", { min: min, max: max });
-      }
-    });
-    goBtn.addEventListener('click', function () { startRecharge(Number(input.value), jobId, goBtn); });
-  }
-
-  function renderBuyTokens(containerId, jobId) {
-    var area = document.getElementById(containerId);
-    if (!area) return;
-    area.innerHTML = '<div class="buy-tokens-box"><p>' + tr('Recharge to continue:') + '</p>' + rechargeUIHTML() + '</div>';
-    wireRechargeUI(area, jobId);
-  }
-
-  // Header "buy more tokens" entry point. Not tied to a logo job, so a
-  // purchase returns to the homepage.
-  window.openTokensModal = function () {
-    if (!currentUser) { openAuth(); return; }
-    var modal = document.getElementById('pn-tokens-modal');
-    var btnArea = document.getElementById('tokens-modal-buttons');
-    if (!modal || !btnArea) return;
-    btnArea.innerHTML = rechargeUIHTML();
-    wireRechargeUI(btnArea, null);
-    modal.style.display = 'flex';
-    if (sb) {
-      sb.from('profiles').select('tokens_balance').eq('id', currentUser.id).single().then(function (r) {
-        var el = document.getElementById('tokens-modal-balance');
-        if (el) el.textContent = (r.data && r.data.tokens_balance) || 0;
-      });
-    }
-  };
-  window.closeTokensModal = function () {
-    var modal = document.getElementById('pn-tokens-modal');
-    if (modal) modal.style.display = 'none';
-  };
 
   // ── Boot ──
   window.addEventListener('DOMContentLoaded', function () {
@@ -1322,17 +880,10 @@
         } catch (e) {}
         sessionStorage.removeItem('pn_chat_state');
       }
-      applyLogoAvailability();
       renderWelcome();
-      if (state.toolId && TOOLS[state.toolId] && !isSoon(TOOLS[state.toolId])) { nextStep(); }
+      if (state.toolId && TOOLS[state.toolId]) { nextStep(); }
 
       var params = new URLSearchParams(location.search);
-
-      // Resume a pending logo unlock after a Stripe checkout redirect
-      if (params.get('resume') === 'unlock' && params.get('job')) {
-        LogoFlow.resumeUnlock(params.get('job'));
-        history.replaceState({}, '', '/');
-      }
 
       // Deep link to a tool (?tool=…, see netlify.toml redirects)
       var deepTool = params.get('tool');
@@ -1349,9 +900,6 @@
 
     var newChatBtn = document.getElementById('new-chat-btn');
     if (newChatBtn) newChatBtn.addEventListener('click', function () { window.PN_newChat(); closeSidebar(); });
-
-    var tokenPill = document.getElementById('token-bar');
-    if (tokenPill) tokenPill.addEventListener('click', function (e) { e.preventDefault(); openTokensModal(); });
 
     var menuBtn = document.getElementById('mobile-menu-btn');
     var overlay = document.getElementById('side-overlay');

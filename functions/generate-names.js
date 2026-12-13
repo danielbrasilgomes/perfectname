@@ -4,8 +4,8 @@
 const { withHandler, json, parseJsonBody } = require('./_lib/http');
 const { parseOr400 } = require('./_lib/validate');
 const rateLimit = require('./_lib/rateLimit');
-const { complete, MODELS } = require('./_lib/anthropic');
-const { SCHEMAS, TOOLS, LANGS, buildFirstRequest, parseNames } = require('./_lib/naming');
+const { completeJson } = require('./_lib/anthropic');
+const { SCHEMAS, TOOLS, LANGS, buildFirstRequest, parseReply } = require('./_lib/naming');
 const { HttpError } = require('./_lib/http');
 
 exports.handler = withHandler(['POST'], async (event) => {
@@ -21,9 +21,9 @@ exports.handler = withHandler(['POST'], async (event) => {
   await rateLimit.hitGlobal('names-global-day', Number(process.env.AI_GLOBAL_DAILY_CAP || 3000), 86400);
 
   const req = buildFirstRequest(body.tool, answers, lang);
-  const text = await complete({ model: MODELS.names(), system: req.system, user: req.user, maxTokens: 2000 });
-  const names = parseNames(body.tool, text);
+  const reply = await completeJson({ system: req.system, user: req.user, schema: req.schema, maxTokens: 4000 });
+  const { intro, names } = parseReply(body.tool, reply, answers);
   if (!names.length) throw new HttpError(502, 'Could not generate names right now. Please try again.');
 
-  return json(event, 200, { names });
+  return json(event, 200, { intro, names });
 });

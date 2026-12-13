@@ -2,7 +2,7 @@
   "name": "perfectname",
   "version": "2.0.0",
   "private": true,
-  "description": "PerfectName — AI name & logo generator (static site + Netlify Functions + Supabase)",
+  "description": "PerfectName — AI name generator (static site + Netlify Functions + Supabase)",
   "scripts": {
     "test": "node --test tests/",
     "check": "node scripts/check.js",

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" translate="no" data-i18n-title="PerfectName — AI Names & Logos, One Chat Away | perfectname.net">
+<html lang="en" translate="no" data-i18n-title="PerfectName — AI Name Generator, One Chat Away | perfectname.net">
 <head>
   <meta name="google" content="notranslate">
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>PerfectName — AI Names & Logos, One Chat Away | perfectname.net</title>
-  <meta name="description" content="Business names, baby names, project names, usernames, passwords and AI logos — all in one guided chat. Sign up free and start creating at perfectname.net."/>
+  <title>PerfectName — AI Name Generator, One Chat Away | perfectname.net</title>
+  <meta name="description" content="Business names, baby names, project names, usernames and passwords — all in one free guided chat at perfectname.net."/>
   <meta name="impact-site-verification" value="e6c75f1d-4382-4fc7-9400-773ed8e29514"/>
   <link rel="canonical" href="https://perfectname.net/"/>
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
@@ -39,7 +39,6 @@
       </div>
     </div>
     <div class="side-bottom">
-      <a href="#" class="token-pill" id="token-bar">🪙 <span id="token-count">0</span> <span data-i18n>tokens</span></a>
       <div class="account-row">
         <button type="button" class="side-account" id="nav-login-btn" onclick="if(!this.classList.contains('signed-in')){openAuth();return false;}">Login</button>
       </div>
@@ -85,17 +84,6 @@
     <button type="button" class="pn-primary-btn" onclick="pnEmail()" data-i18n>Send magic link</button>
     <div id="auth-msg" class="pn-auth-msg" role="status"></div>
     <p class="pn-legal" data-i18n-html="legal_html">By continuing you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
-  </div>
-</div>
-
-<!-- Buy-tokens modal, opened from the sidebar token pill. -->
-<div id="pn-tokens-modal" class="pn-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="pn-tokens-title">
-  <div class="pn-modal-box wide">
-    <button type="button" class="pn-modal-close" onclick="closeTokensModal()" aria-label="Close" data-i18n-aria="Close">✕</button>
-    <div class="pn-modal-mark" aria-hidden="true">🪙</div>
-    <h2 id="pn-tokens-title" data-i18n>Buy tokens</h2>
-    <p class="pn-modal-sub"><span data-i18n>You currently have</span> <strong id="tokens-modal-balance">0</strong> <span data-i18n>tokens. Each extra logo generation or watermark removal uses 1 token.</span></p>
-    <div id="tokens-modal-buttons"></div>
   </div>
 </div>
 

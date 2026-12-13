@@ -1,54 +1,13 @@
 // Run with: npm test   (Node's built-in test runner, no extra deps)
 const test = require('node:test');
 const assert = require('node:assert');
-const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 
 const fn = (p) => path.join(__dirname, '..', 'functions', p);
-const { verifyStripeSignature } = require(fn('_lib/stripeSignature'));
-const { SCHEMAS, buildFirstRequest, parseNames } = require(fn('_lib/naming'));
-const { LogoAnswers, buildLogoPrompt } = require(fn('_lib/logo'));
+const { SCHEMAS, buildFirstRequest, parseNames, parseReply, replySchema } = require(fn('_lib/naming'));
 const { parseOr400 } = require(fn('_lib/validate'));
 const { safeEqual, corsHeaders, parseJsonBody, HttpError } = require(fn('_lib/http'));
-const pricing = require(fn('_lib/pricing'));
-
-function sign(body, secret, t) {
-  const sig = crypto.createHmac('sha256', secret).update(t + '.' + body).digest('hex');
-  return 't=' + t + ',v1=' + sig;
-}
-
-test('stripe: valid signature is accepted', () => {
-  const now = 1_800_000_000;
-  const body = '{"id":"evt_1"}';
-  assert.ok(verifyStripeSignature(body, sign(body, 'whsec_x', now), 'whsec_x', 300, now));
-});
-
-test('stripe: forged, tampered, missing or stale signatures are rejected', () => {
-  const now = 1_800_000_000;
-  const body = '{"id":"evt_1"}';
-  assert.ok(!verifyStripeSignature(body, sign(body, 'wrong', now), 'whsec_x', 300, now));
-  assert.ok(!verifyStripeSignature(body + ' ', sign(body, 'whsec_x', now), 'whsec_x', 300, now));
-  assert.ok(!verifyStripeSignature(body, null, 'whsec_x', 300, now));
-  assert.ok(!verifyStripeSignature(body, sign(body, 'whsec_x', now - 3600), 'whsec_x', 300, now));
-  assert.ok(!verifyStripeSignature(body, sign(body, 'whsec_x', now), '', 300, now));
-});
-
-test('stripe webhook handler refuses unsigned events', async () => {
-  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_secret';
-  const { handler } = require(fn('stripe-webhook'));
-  const fake = { id: 'evt_fake', type: 'checkout.session.completed', data: { object: { id: 'cs_1', payment_status: 'paid', metadata: { user_id: 'u', tokens: '9999' } } } };
-  const res = await handler({ httpMethod: 'POST', headers: {}, body: JSON.stringify(fake) });
-  assert.strictEqual(res.statusCode, 400);
-});
-
-test('background logo function refuses calls without the internal secret', async () => {
-  process.env.INTERNAL_FUNCTION_SECRET = 'test-internal';
-  const { handler } = require(fn('generate-logo-background'));
-  const res = await handler({ httpMethod: 'POST', headers: {}, body: '{"jobId":"00000000-0000-0000-0000-000000000000"}' });
-  assert.strictEqual(res.statusCode, 401);
-  const res2 = await handler({ httpMethod: 'POST', headers: { 'x-internal-secret': 'guess' }, body: '{}' });
-  assert.strictEqual(res2.statusCode, 401);
-});
 
 test('generate-names rejects unknown tools and raw prompts before any AI call', async () => {
   const { handler } = require(fn('generate-names'));
@@ -58,26 +17,12 @@ test('generate-names rejects unknown tools and raw prompts before any AI call', 
   assert.strictEqual(res2.statusCode, 405);
 });
 
-test('logo endpoints answer 503 while the logo generator is switched off', async () => {
-  delete process.env.LOGO_GENERATOR_ENABLED;
-  for (const name of ['start-logo', 'create-checkout', 'logo-brief-check']) {
-    const { handler } = require(fn(name));
-    const res = await handler({ httpMethod: 'POST', headers: {}, body: '{}' });
-    assert.strictEqual(res.statusCode, 503, name);
-    assert.strictEqual(JSON.parse(res.body).code, 'LOGO_DISABLED', name);
+test('retired paid features are gone: no checkout, webhook or logo endpoints', () => {
+  for (const name of ['create-checkout', 'stripe-webhook', 'start-logo', 'unlock-logo', 'logo-brief-check', 'generate-logo-background']) {
+    assert.ok(!fs.existsSync(fn(name + '.js')), name);
   }
-});
-
-test('paid endpoints require a login token', async () => {
-  process.env.LOGO_GENERATOR_ENABLED = 'true';
-  for (const name of ['start-logo', 'unlock-logo', 'create-checkout', 'logo-brief-check']) {
-    process.env.SUPABASE_URL = 'https://example.supabase.co';
-    process.env.SUPABASE_SERVICE_KEY = 'x';
-    process.env.STRIPE_SECRET_KEY = 'x';
-    const { handler } = require(fn(name));
-    const res = await handler({ httpMethod: 'POST', headers: {}, body: JSON.stringify({ userId: 'someone-else', jobId: 'x', amountUsd: 10 }) });
-    assert.strictEqual(res.statusCode, 401, name);
-  }
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.ok(!/token-bar|pn-tokens-modal/.test(page));
 });
 
 test('name answers: allow-lists, length caps and markup stripping', () => {
@@ -107,16 +52,29 @@ test('model output is parsed, capped and stripped of markup', () => {
   assert.strictEqual(baby[0].trending, false);
 });
 
-test('logo: style keys map to server-side presets; unknown styles rejected', () => {
-  const a = parseOr400(LogoAnswers, { desc: 'Solara solar panels', style: 'flat', slogan: 'Power "the" future' });
-  const p = buildLogoPrompt(a);
-  assert.ok(p.includes('flat vector'));
-  assert.ok(!p.includes('"the"'));
-  assert.throws(() => parseOr400(LogoAnswers, { desc: 'Solara', style: 'photo of a celebrity' }), HttpError);
+test('baby names: wrong-gender names are dropped and the intro is plain text', () => {
+  const reply = { intro: '<b>Lindas</b> escolhas', names: [
+    { name: 'Helena', gender: 'girl', origin: 'Greek', meaning: 'torch', trending: true },
+    { name: 'Cauã', gender: 'boy', origin: 'Tupi', meaning: 'hawk', trending: false },
+    { name: 'Ariel', gender: 'unisex', origin: 'Hebrew', meaning: 'lion of God', trending: false },
+  ] };
+  const girl = parseReply('baby', reply, { gender: 'girl' });
+  assert.deepStrictEqual(girl.names.map((n) => n.name), ['Helena']);
+  assert.ok(!girl.intro.includes('<'));
+  assert.strictEqual(parseReply('baby', reply, { gender: 'any' }).names.length, 3);
+  assert.deepStrictEqual(parseReply('baby', reply, { gender: 'unisex' }).names.map((n) => n.name), ['Ariel']);
 });
 
-test('pricing: unlock always costs at least $15 worth of tokens', () => {
-  assert.ok(pricing.UNLOCK_COST_TOKENS * pricing.PRICE_PER_TOKEN >= pricing.UNLOCK_PRICE_USD);
+test('reply schema is strict and the system prompt asks for the intro', () => {
+  for (const tool of ['business', 'project', 'username', 'baby']) {
+    const schema = replySchema(tool);
+    assert.strictEqual(schema.additionalProperties, false);
+    assert.strictEqual(schema.properties.names.items.additionalProperties, false);
+  }
+  const r = buildFirstRequest('baby', parseOr400(SCHEMAS.baby, { gender: 'girl' }), 'pt');
+  assert.ok(/MUST be a girl/.test(r.system));
+  assert.ok(/Brazilian Portuguese/.test(r.system));
+  assert.ok(r.schema && r.schema.properties.intro);
 });
 
 test('http helpers: constant-time compare, CORS allow-list, body size cap', () => {

@@ -10,14 +10,6 @@
 [[plugins]]
   package = "@netlify/plugin-functions-install-core"
 
-# Jimp's bitmap fonts (used for the logo watermark text) are plain data
-# files (.fnt/.png) loaded via fs paths at runtime, not through require() —
-# Netlify's function bundler only auto-detects JS require()/import chains,
-# so without this the font files silently get left out of the deployed
-# function and Jimp fails with ENOENT the first time it tries to print text.
-[functions."generate-logo-background"]
-  included_files = ["functions/node_modules/@jimp/plugin-print/fonts/**"]
-
 # Security headers for every page.
 [[headers]]
   for = "/*"
@@ -67,27 +59,27 @@
   to = "/?tool=password"
   status = 301
 
+# The logo generator, its account page and its pricing page were retired.
+# Old links land on the homepage.
 [[redirects]]
   from = "/logo-generator"
-  to = "/?tool=logo"
+  to = "/"
   status = 301
 
 [[redirects]]
-  from = "/logo-generator/index.html"
-  to = "/?tool=logo"
+  from = "/logo-generator/*"
+  to = "/"
   status = 301
 
-# Dashboard and Pricing stay as their own pages (account/billing screens,
-# not part of the guided-chat generation experience).
 [[redirects]]
   from = "/dashboard"
-  to = "/logo-generator/dashboard/index.html"
-  status = 200
+  to = "/"
+  status = 301
 
 [[redirects]]
   from = "/pricing"
-  to = "/logo-generator/pricing/index.html"
-  status = 200
+  to = "/"
+  status = 301
 
 # The blog moved to its own site (repository perfectname-blog).
 # Each old article URL keeps its search ranking through a 301 to the same article.

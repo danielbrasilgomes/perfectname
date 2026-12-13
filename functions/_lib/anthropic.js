@@ -1,11 +1,16 @@
 // Thin wrapper around the official Anthropic SDK. The API key is read from
 // the environment by the SDK itself and never leaves the server.
 //
-// Models are configurable without a code change:
-//   ANTHROPIC_MODEL_NAMES  — first batch of names        (default claude-sonnet-4-6)
-//   ANTHROPIC_MODEL_FAST   — follow-ups and brief check  (default claude-haiku-4-5)
+// The model is fixed here, in code, so an old environment variable can never
+// silently downgrade it. Replies are constrained to a JSON schema
+// (structured outputs), so the parser never has to guess where the JSON is.
+// If the model declines a request, the API retries it once on Anthropic's
+// recommended fallback model inside the same call (server-side fallbacks).
 const Anthropic = require('@anthropic-ai/sdk');
 const { HttpError } = require('./http');
+
+const MODEL = 'claude-sonnet-5-5';
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 let client = null;
 function getClient() {
@@ -16,24 +21,24 @@ function getClient() {
   return client;
 }
 
-const MODELS = {
-  names: () => process.env.ANTHROPIC_MODEL_NAMES || 'claude-sonnet-4-6',
-  fast: () => process.env.ANTHROPIC_MODEL_FAST || 'claude-haiku-4-5',
-};
-
-/** Returns the concatenated text of the reply. Provider errors become a generic 502. */
-async function complete({ model, system, user, maxTokens }) {
+/**
+ * Sends one request and returns the parsed JSON object the model produced.
+ * effort: 'low' keeps chat replies fast; raise it only where quality needs it.
+ * Provider errors become generic HTTP errors (details only in the log).
+ */
+async function completeJson({ system, user, schema, maxTokens, effort = 'low' }) {
+  let response;
   try {
-    const response = await getClient().messages.create({
-      model,
+    response = await getClient().beta.messages.create({
+      model: MODEL,
       max_tokens: maxTokens,
+      betas: [FALLBACK_BETA],
+      fallbacks: 'default',
       system,
       messages: [{ role: 'user', content: user }],
+      output_config: { effort, format: { type: 'json_schema', schema } },
     });
-    if (response.stop_reason === 'refusal') throw new HttpError(422, 'We could not generate results for that request. Try rephrasing it.');
-    return response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   } catch (err) {
-    if (err instanceof HttpError) throw err;
     if (err instanceof Anthropic.RateLimitError) {
       console.error('anthropic rate limited:', err.message);
       throw new HttpError(503, 'We are very busy right now. Please try again in a minute.');
@@ -41,6 +46,20 @@ async function complete({ model, system, user, maxTokens }) {
     console.error('anthropic error:', err && err.status, err && err.message);
     throw new HttpError(502, 'The AI service is unavailable right now. Please try again.');
   }
+  if (response.stop_reason === 'refusal') {
+    throw new HttpError(422, 'We could not generate results for that request. Try rephrasing it.');
+  }
+  if (response.stop_reason === 'max_tokens') {
+    console.error('anthropic reply cut at max_tokens', maxTokens);
+    throw new HttpError(502, 'Could not generate names right now. Please try again.');
+  }
+  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    console.error('anthropic reply was not valid JSON');
+    throw new HttpError(502, 'Could not generate names right now. Please try again.');
+  }
 }
 
-module.exports = { complete, MODELS };
+module.exports = { completeJson, MODEL };

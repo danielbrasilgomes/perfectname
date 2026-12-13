@@ -382,5 +382,4 @@ footer { border-top: 1px solid var(--mid); padding: 32px 40px; font-size: .78rem
   .mobile-menu-btn{display:flex!important;align-items:center;justify-content:center}
   .nav-links{display:none!important}
   .nav-login-btn{display:none!important}
-  #nav-my-logos{display:none!important}
 }

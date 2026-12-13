@@ -13,7 +13,7 @@ async function callNames(tool, answers, lang) {
   var data = {};
   try { data = await res.json(); } catch (e) {}
   if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-  return data.names || [];
+  return { intro: data.intro || '', names: data.names || [] };
 }
 
 // ── PILLS ──

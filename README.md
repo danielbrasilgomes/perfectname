@@ -1,9 +1,9 @@
 # PerfectName
 
-**Gerador de nomes e logos com IA, em formato de chat guiado.**
-Nomes de empresa, nomes de bebê, nomes de projeto, usernames, senhas e logos — tudo numa conversa passo a passo em [perfectname.net](https://perfectname.net).
+**Gerador de nomes com IA, em formato de chat guiado.**
+Nomes de empresa, nomes de bebê, nomes de projeto, usernames e senhas — tudo numa conversa passo a passo em [perfectname.net](https://perfectname.net).
 
-Os geradores de nome são gratuitos. O gerador de logos é pago, com créditos (tokens), checkout no Stripe e prévia com marca d'água, e pode ser ligado ou desligado pela variável `LOGO_GENERATOR_ENABLED`.
+Todas as ferramentas são gratuitas e funcionam sem login. A conta (Google ou link por e-mail) serve para guardar as conversas.
 
 ---
 
@@ -16,7 +16,6 @@ Os geradores de nome são gratuitos. O gerador de logos é pago, com créditos (
 | Nome de projeto | App, SaaS, campanha, evento… → 10 nomes curtos e memoráveis. | Grátis |
 | Username | Nicho, apelido, plataforma e estilo → 10 usernames. | Grátis |
 | Senha | Gerada 100% no navegador (Web Crypto). Nada vai para o servidor. | Grátis |
-| **Logo** | Claude revisa o briefing (e faz 1 pergunta se estiver vago) → Ideogram gera a imagem → prévia com marca d'água em mockups (cartão, e-mail, rede social) → o usuário paga para liberar o arquivo limpo. | 9 gerações grátis por conta, depois 1 token por geração; liberar o logo custa US$ 15 em tokens |
 
 Depois do primeiro resultado, a conversa continua: "mais curtos", "mais divertidos", "outra linha" — cada pedido gera uma nova leva sem repetir nomes.
 
@@ -24,19 +23,15 @@ Depois do primeiro resultado, a conversa continua: "mais curtos", "mais divertid
 
 ```mermaid
 flowchart LR
-  B[Navegador<br/>HTML + JS puro] -->|respostas estruturadas<br/>+ token de login| F[Netlify Functions<br/>Node 22]
-  B -->|login, histórico<br/>chave pública + RLS| S[(Supabase<br/>Postgres + Auth + Storage)]
+  B[Navegador<br/>HTML + JS puro] -->|respostas estruturadas| F[Netlify Functions<br/>Node 22]
+  B -->|login, histórico<br/>chave pública + RLS| S[(Supabase<br/>Postgres + Auth)]
   F -->|prompt montado no servidor| C[Claude API<br/>Anthropic]
-  F -->|prompt do logo| I[Ideogram API]
-  F -->|checkout| P[Stripe]
-  P -->|webhook assinado| F
-  F -->|service role<br/>funções SQL atômicas| S
+  F -->|service role<br/>rate limit| S
 ```
 
 - **Front (`public/`)**: site estático, sem framework. O chat é dirigido por configuração (`chat.js`): cada ferramenta declara suas perguntas; o motor conduz a conversa.
-- **Back (`functions/`)**: Netlify Functions. Toda regra de negócio fica aqui — prompts, preços, cotas, validação e limite de requisições.
-- **Banco (`supabase/`)**: Postgres com Row Level Security. Saldo de tokens, débito e crédito são feitos por funções SQL em uma única transação.
-- **Geração de logo**: uma Background Function (até 15 min) gera a imagem, guarda o arquivo limpo num bucket **privado** e grava só a prévia com marca d'água; o navegador acompanha por polling.
+- **Back (`functions/`)**: Netlify Functions. Toda regra de negócio fica aqui — prompts, validação e limite de requisições.
+- **Banco (`supabase/`)**: Postgres com Row Level Security. Guarda contas, histórico de conversas e os contadores de limite de requisições.
 
 Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
@@ -48,10 +43,9 @@ Principais pontos (detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md)):
 
 - Nenhuma chave no código; tudo em variáveis de ambiente (veja `.env.example`) e uma varredura de segredos (`npm run secrets:scan`).
 - O usuário é identificado pelo token de login verificado no servidor — nunca por um `userId` enviado pelo navegador.
-- Webhook do Stripe com verificação de assinatura e idempotência (um pagamento nunca é creditado duas vezes).
 - O navegador não monta prompts: envia só respostas validadas por lista de valores permitidos e limite de tamanho.
 - Limite de requisições por IP, por usuário e um teto diário global de gasto com IA.
-- RLS em todas as tabelas: o usuário só lê o que é dele e não consegue alterar saldo, jobs ou pagamentos.
+- RLS em todas as tabelas: o usuário só lê e grava o que é dele.
 - Saída da IA tratada como texto (sem HTML), cabeçalhos de segurança no site e CORS restrito ao domínio.
 
 ## Estrutura
@@ -59,20 +53,15 @@ Principais pontos (detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md)):
 ```
 public/                 site publicado (a única pasta servida ao visitante)
   index.html, chat.js     chat guiado (front)
-  lang.js                 idiomas do chat e da página de preços (EN, PT-BR, ES)
+  lang.js                 idiomas do chat (EN, PT-BR, ES)
   shared.js               utilitários
   i18n.js                 tradução das páginas antigas (sobre, contato, termos)
-  logo-generator/         páginas de conta / preços
 functions/              API (Netlify Functions)
   _lib/                   regras de negócio, auth, rate limit, validação
   generate-names.js       nomes (1ª leva)
   chat-continue.js        nomes (continuação da conversa)
-  logo-brief-check.js     revisão do briefing do logo
-  start-logo.js           cobra a tentativa e inicia a geração
-  generate-logo-background.js  gera, aplica marca d'água, salva
-  unlock-logo.js          libera o logo pago
-  create-checkout.js      Stripe Checkout
-  stripe-webhook.js       credita tokens após pagamento
+  check-username.js       disponibilidade de username (GitHub)
+  cleanup.js              limpeza agendada dos contadores de rate limit
 supabase/migrations/    esquema, RLS e funções SQL
 tests/                  testes de segurança (Node) e do banco (PGlite)
 docs/                   arquitetura, segurança e deploy
@@ -95,14 +84,14 @@ Aplique `supabase/migrations/*.sql` no seu projeto Supabase (SQL Editor ou `supa
 
 ```bash
 npm test             # regras de segurança das funções
-npm run test:sql     # migração + RLS + funções de saldo num Postgres em memória
+npm run test:sql     # migração + RLS num Postgres em memória
 npm run check        # sintaxe de todos os arquivos JS
 npm run secrets:scan # procura chaves no repositório
 ```
 
 ## Stack
 
-HTML/CSS/JS · Netlify (hosting + Functions) · Supabase (Postgres, Auth, Storage) · Claude API (Anthropic) · Ideogram · Stripe · Jimp (marca d'água) · zod
+HTML/CSS/JS · Netlify (hosting + Functions) · Supabase (Postgres, Auth) · Claude API (Anthropic) · zod
 
 ## Deploy
 
