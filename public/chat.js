@@ -603,8 +603,8 @@
     }
     var grid = document.createElement('div');
     grid.className = 'names-grid-chat';
-    // Domain check (dns.google) and the Namecheap affiliate link are shown only
-    // for business and project names.
+    // Domain check (official registries, see functions/check-domain.js) and
+    // the partner buttons are shown only for business and project names.
     var showDomainCheck = (state.toolId === 'business' || state.toolId === 'project');
     (res.names || []).forEach(function (item) {
       var card = document.createElement('div');
@@ -614,7 +614,8 @@
         extra = '<span class="nc-badge">' + escapeHtml(tr(item.gender)) + '</span><div class="nc-origin">' + escapeHtml(item.origin || '') + '</div>' + (item.trending ? '<span class="nc-trending">' + tr('🔥 Trending') + '</span>' : '');
       }
       if (showDomainCheck) {
-        extra += '<button type="button" class="nc-domain-btn" title="' + tr('Check .com availability') + '" aria-label="' + tr('Check .com availability') + '">🌐</button>';
+        var domLabel = escapeHtml(tr('See domains for {name}', { name: item.name }));
+        extra += '<button type="button" class="nc-domain-btn" title="' + domLabel + '" aria-label="' + domLabel + '">🌐</button>';
       }
       card.innerHTML = '<span class="nc-copy">' + tr('Copy') + '</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div><div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>';
       card.addEventListener('click', function () {
@@ -626,7 +627,7 @@
       if (showDomainCheck) {
         card.querySelector('.nc-domain-btn').addEventListener('click', function (e) {
           e.stopPropagation();
-          checkDomainForCard(card, item.name);
+          showDomains(item.name, true);
         });
       }
       grid.appendChild(card);
@@ -643,60 +644,116 @@
       chipsWrap.appendChild(chip);
     });
     wrap.appendChild(chipsWrap);
+    var domainPanel = null;
     if (showDomainCheck && res.names && res.names[0]) {
-      var affWrap = document.createElement('div');
-      var topSlug = res.names[0].name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      affWrap.innerHTML =
-        '<a class="aff-card-chat" href="https://namecheap.pxf.io/perfectname?query=' + encodeURIComponent(topSlug + '.com') + '" target="_blank" rel="noopener sponsored">' +
-          '<span class="aff-title">' + tr('🌐 Check domain availability') + '</span>' +
-          '<span class="aff-desc">' + tr('See if your name is available as a .com — from $8.88/yr on Namecheap.') + '</span>' +
-        '</a>';
-      affWrap.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;margin-top:12px';
-      wrap.appendChild(affWrap);
+      domainPanel = document.createElement('div');
+      domainPanel.className = 'domain-panel';
+      domainPanel.setAttribute('aria-live', 'polite');
+      wrap.appendChild(domainPanel);
     }
     var restart = document.createElement('div');
     restart.innerHTML = restartRow();
     wrap.appendChild(restart);
     addBubble('assistant', wrap);
+    // The panel shows the top name right away; the 🌐 on any card switches it.
+    function showDomains(name, scroll) {
+      renderDomainPanel(domainPanel, name);
+      if (scroll) domainPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (domainPanel) showDomains(res.names[0].name, false);
   }
 
-  // ── Domain availability check (Business/Project names only) ──
+  // ── Domain availability (Business/Project names only) ──
+  // The server asks the official registries (Verisign for .com, Registro.br
+  // for .com.br). Three honest states: free, taken, or "could not check".
+  // Partner buttons come from partners.js; only partners with an affiliate
+  // link are shown, always with the disclosure line.
   var _domCache = {};
-  function checkDomainForCard(card, name) {
-    var slug = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-    var domain = slug + '.com';
-    if (_domCache[domain]) { showDomainBadge(card, _domCache[domain], slug); return; }
-    showDomainBadge(card, 'checking', slug);
-    fetch('https://dns.google/resolve?name=' + domain + '&type=A')
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var status = d.Status === 3 ? 'available' : 'taken'; // NXDOMAIN (3) = nothing registered there
-        _domCache[domain] = status;
-        setTimeout(function () { delete _domCache[domain]; }, 300000); // 5 min cache
-        showDomainBadge(card, status, slug);
-      })
-      .catch(function () { showDomainBadge(card, 'error', slug); });
+  function domainTlds() { return LANG === 'pt' ? ['com', 'com.br'] : ['com']; }
+
+  function fetchDomains(name) {
+    var key = name.toLowerCase() + '|' + domainTlds().join(',');
+    if (_domCache[key]) return _domCache[key];
+    var p = fetch('/api/check-domain?name=' + encodeURIComponent(name) + '&tlds=' + domainTlds().join(','))
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { return d.results || []; });
+    _domCache[key] = p;
+    setTimeout(function () { delete _domCache[key]; }, 300000); // 5 min
+    p.catch(function () { delete _domCache[key]; });
+    return p;
   }
-  function showDomainBadge(card, status, slug) {
-    var existing = card.querySelector('.nc-domain-badge');
-    if (existing) existing.remove();
-    var badge = document.createElement('div');
-    badge.className = 'nc-domain-badge ' + status;
-    if (status === 'available') {
-      badge.innerHTML = '✅ ' + escapeHtml(tr('{domain} available — ', { domain: slug + '.com' })) + '<span class="nc-domain-link">' + tr('register →') + '</span>';
-      badge.addEventListener('click', function (e) {
-        e.stopPropagation();
-        window.open('https://namecheap.pxf.io/perfectname?query=' + encodeURIComponent(slug + '.com'), '_blank', 'noopener');
+
+  function partnerLinks(tld, domain) {
+    var list = (window.PN_PARTNERS && window.PN_PARTNERS[tld]) || [];
+    return list.filter(function (p) { return p.affiliate; }).map(function (p) {
+      var search = p.search.replace('{domain}', domain);
+      return { name: p.name, url: p.affiliate.replace('{url}', encodeURIComponent(search)) };
+    });
+  }
+
+  function renderDomainPanel(panel, name) {
+    if (!panel) return;
+    panel.dataset.name = name;
+    panel.innerHTML = '';
+    var title = document.createElement('p');
+    title.className = 'dp-title';
+    title.textContent = tr('Domains for {name}', { name: name });
+    var list = document.createElement('ul');
+    list.className = 'dp-list';
+    var waiting = document.createElement('li');
+    waiting.className = 'dp-row checking';
+    waiting.textContent = tr('Checking with the official registries…');
+    list.appendChild(waiting);
+    panel.appendChild(title); panel.appendChild(list);
+
+    fetchDomains(name).then(function (results) {
+      if (panel.dataset.name !== name) return; // the user picked another name meanwhile
+      list.innerHTML = '';
+      var anyPartner = false;
+      results.forEach(function (r) {
+        var li = document.createElement('li');
+        li.className = 'dp-row ' + r.status;
+        var dom = document.createElement('span');
+        dom.className = 'dp-domain';
+        dom.textContent = r.domain;
+        var st = document.createElement('span');
+        st.className = 'dp-status';
+        st.textContent = r.status === 'free' ? '✓ ' + tr('Available')
+          : r.status === 'taken' ? '✕ ' + tr('Already has an owner')
+          : '? ' + tr('Could not check right now');
+        li.appendChild(dom); li.appendChild(st);
+        if (r.status !== 'taken') {
+          var links = partnerLinks(r.tld, r.domain);
+          if (links.length) {
+            anyPartner = true;
+            var buy = document.createElement('span');
+            buy.className = 'dp-buy';
+            links.forEach(function (l) {
+              var a = document.createElement('a');
+              a.href = l.url; a.target = '_blank'; a.rel = 'sponsored noopener';
+              a.textContent = r.status === 'free' ? tr('Register at {partner}', { partner: l.name }) : tr('Check at {partner}', { partner: l.name });
+              a.setAttribute('aria-label', a.textContent + ': ' + r.domain + ' ' + tr('(opens in a new tab)'));
+              buy.appendChild(a);
+            });
+            li.appendChild(buy);
+          }
+        }
+        list.appendChild(li);
       });
-    } else if (status === 'taken') {
-      badge.textContent = '❌ ' + tr('{domain} taken', { domain: slug + '.com' });
-    } else if (status === 'checking') {
-      badge.textContent = '⏳ ' + tr('Checking .com…');
-    } else {
-      badge.textContent = '⚠️ ' + tr('Could not check domain');
-    }
-    var hintEl = card.querySelector('.nc-hint');
-    if (hintEl) hintEl.after(badge); else card.appendChild(badge);
+      if (anyPartner) {
+        var note = document.createElement('p');
+        note.className = 'dp-note';
+        note.textContent = tr('Partner links: we may earn a commission, at no extra cost to you.');
+        panel.appendChild(note);
+      }
+    }).catch(function () {
+      if (panel.dataset.name !== name) return;
+      list.innerHTML = '';
+      var li = document.createElement('li');
+      li.className = 'dp-row unknown';
+      li.textContent = tr('Could not check domains right now. Please try again in a moment.');
+      list.appendChild(li);
+    });
   }
 
   function restartRow() {

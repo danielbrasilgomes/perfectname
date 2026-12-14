@@ -77,6 +77,33 @@ test('reply schema is strict and the system prompt asks for the intro', () => {
   assert.ok(r.schema && r.schema.properties.intro);
 });
 
+test('domain check: official registries, three honest states, no guessing', async () => {
+  const mod = require(fn('check-domain'));
+  assert.strictEqual(mod.toLabel('Café da Vila!'), 'cafedavila');
+  const realFetch = global.fetch;
+  const asked = [];
+  global.fetch = async (url) => {
+    asked.push(url);
+    if (url.includes('verisign')) return { status: 404 };
+    if (url.includes('registro.br')) return { status: 429 };
+    return { status: 200 };
+  };
+  const rl = require(fn('_lib/rateLimit'));
+  const realByIp = rl.byIp; rl.byIp = async () => {};
+  try {
+    const res = await mod.handler({ httpMethod: 'GET', headers: {}, queryStringParameters: { name: 'Café da Vila', tlds: 'com,com.br,evil' } });
+    const body = JSON.parse(res.body);
+    assert.strictEqual(res.statusCode, 200);
+    assert.deepStrictEqual(body.results.map((r) => [r.domain, r.status]), [['cafedavila.com', 'free'], ['cafedavila.com.br', 'unknown']]);
+    assert.ok(asked.every((u) => u.startsWith('https://rdap.verisign.com/') || u.startsWith('https://rdap.registro.br/')));
+    assert.strictEqual(res.headers['Cache-Control'], 'no-store');
+    const short = await mod.handler({ httpMethod: 'GET', headers: {}, queryStringParameters: { name: '!' } });
+    assert.strictEqual(short.statusCode, 400);
+  } finally {
+    global.fetch = realFetch; rl.byIp = realByIp;
+  }
+});
+
 test('http helpers: constant-time compare, CORS allow-list, body size cap', () => {
   assert.ok(safeEqual('abc', 'abc'));
   assert.ok(!safeEqual('abc', 'abd'));

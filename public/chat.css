@@ -117,14 +117,6 @@ button,input,textarea,select{font-family:var(--body)}
    affiliate card. See checkDomainForCard()/showDomainBadge() in chat.js. */
 .nc-domain-btn{position:absolute;top:8px;right:38px;background:none;border:none;font-size:.85rem;cursor:pointer;opacity:.55;padding:2px}
 .nc-domain-btn:hover{opacity:1}
-.nc-domain-badge{margin-top:6px;font-size:.68rem;line-height:1.4}
-.nc-domain-badge.available{color:var(--green);cursor:pointer;font-weight:600}
-.nc-domain-badge.available:hover{text-decoration:underline}
-.nc-domain-badge.taken,.nc-domain-badge.checking,.nc-domain-badge.error{color:var(--muted)}
-.aff-card-chat{display:flex;flex-direction:column;gap:4px;background:var(--paper);border:1px solid var(--mid);border-radius:14px;padding:13px 15px;text-decoration:none;color:var(--ink);transition:all .15s;flex:1;min-width:200px}
-.aff-card-chat:hover{border-color:rgba(124,58,237,.45);background:#fff;transform:translateY(-2px)}
-.aff-title{font-weight:700;font-size:.84rem}
-.aff-desc{font-size:.74rem;color:var(--muted)}
 /* Quick-reply chips shown after a result batch. */
 .chat-suggest-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .chat-suggest-chip{font-size:.77rem;padding:7px 13px;border-radius:100px;border:1px dashed rgba(124,58,237,.4);background:none;color:var(--violet);cursor:pointer;transition:all .15s;font-family:var(--body)}
@@ -192,3 +184,18 @@ button,input,textarea,select{font-family:var(--body)}
 /* Human touch: short reaction before the next question, AI intro above results */
 .step-react{font-weight:700;color:var(--violet)}
 .names-intro{margin:0 0 12px;line-height:1.55}
+
+/* Domain panel: registry check + partner buttons (chat.js renderDomainPanel) */
+.domain-panel{margin-top:14px;padding:14px 16px;border:1px solid var(--mid);border-radius:14px;background:var(--paper)}
+.dp-title{margin:0 0 8px;font-weight:700;font-size:.9rem}
+.dp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.dp-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:.85rem}
+.dp-domain{font-weight:600}
+.dp-row.free .dp-status{color:#047857;font-weight:600}
+.dp-row.taken .dp-status,.dp-row.unknown .dp-status,.dp-row.checking{color:var(--muted)}
+.dp-buy{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.dp-buy a{display:inline-block;padding:6px 11px;border-radius:10px;border:1px solid var(--mid);background:#fff;color:var(--ink);text-decoration:none;font-weight:600;font-size:.8rem}
+.dp-buy a:hover{border-color:var(--violet);color:var(--violet)}
+.dp-buy a:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.dp-note{margin:10px 0 0;font-size:.72rem;color:var(--muted)}
+@media (max-width:560px){.dp-buy{margin-left:0;width:100%}}

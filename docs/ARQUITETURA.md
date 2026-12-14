@@ -65,3 +65,7 @@ Uma função agendada (`cleanup`, de hora em hora) apaga contadores antigos de r
 | `rate_limits` | contadores de requisições | só o servidor |
 
 As tabelas `logo_jobs`, `logos`, `transactions` e `stripe_events` e as funções SQL de saldo vêm do antigo gerador de logos pago. O site não as usa mais; continuam no banco com RLS até serem removidas por uma migração.
+
+## Domínios e parceiros
+
+`/api/check-domain` consulta os registros oficiais por RDAP: Verisign para .com e Registro.br para .com.br. A resposta tem três estados: livre, com dono ou "não deu para verificar" (timeout, limite ou falha do registro). Nada é adivinhado. Os botões de compra vêm de `public/partners.js`, o único lugar onde ficam os parceiros e os links de afiliado; parceiro sem link de afiliado não aparece. Sempre que há botão de parceiro, a tela mostra o aviso de comissão.

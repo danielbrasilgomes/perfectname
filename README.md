@@ -60,6 +60,7 @@ functions/              API (Netlify Functions)
   _lib/                   regras de negócio, auth, rate limit, validação
   generate-names.js       nomes (1ª leva)
   chat-continue.js        nomes (continuação da conversa)
+  check-domain.js         .com / .com.br nos registros oficiais (RDAP: Verisign e Registro.br)
   check-username.js       disponibilidade de username (GitHub)
   cleanup.js              limpeza agendada dos contadores de rate limit
 supabase/migrations/    esquema, RLS e funções SQL
