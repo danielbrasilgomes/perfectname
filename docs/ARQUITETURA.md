@@ -69,3 +69,7 @@ As tabelas `logo_jobs`, `logos`, `transactions` e `stripe_events` e as funções
 ## Domínios e parceiros
 
 `/api/check-domain` consulta os registros oficiais por RDAP: Verisign para .com e Registro.br para .com.br. A resposta tem três estados: livre, com dono ou "não deu para verificar" (timeout, limite ou falha do registro). Nada é adivinhado. Os botões de compra vêm de `public/partners.js`, o único lugar onde ficam os parceiros e os links de afiliado; parceiro sem link de afiliado não aparece. Sempre que há botão de parceiro, a tela mostra o aviso de comissão.
+
+## FAQ e assistente de ajuda
+
+O texto das perguntas frequentes fica em `public/faq-data.js`, nos três idiomas, e é a única fonte da página `/faq` e do assistente (`/api/help-chat`). O assistente usa o Claude Haiku 5.5, responde só com esse texto e devolve os ids das perguntas que embasam a resposta. Proteções: campo isca (honeypot) e tempo mínimo de envio (robôs recebem uma resposta pronta com status 200, sem chamada de IA), perguntas de até 300 caracteres, no máximo 6 perguntas por conversa, limite por IP (8 a cada 10 min, 30 por dia) e teto diário global (`HELP_GLOBAL_DAILY_CAP`, padrão 1500).

@@ -60,6 +60,7 @@ functions/              API (Netlify Functions)
   _lib/                   regras de negócio, auth, rate limit, validação
   generate-names.js       nomes (1ª leva)
   chat-continue.js        nomes (continuação da conversa)
+  help-chat.js            assistente do FAQ (Claude Haiku 5.5), responde só com public/faq-data.js
   check-domain.js         .com / .com.br nos registros oficiais (RDAP: Verisign e Registro.br)
   check-username.js       disponibilidade de username (GitHub)
   cleanup.js              limpeza agendada dos contadores de rate limit

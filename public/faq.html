@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FAQ | PerfectName</title>
+  <meta name="description" content="How PerfectName works: free AI name generator, domain check, partner links, saved conversations, baby name meanings and more."/>
+  <link rel="canonical" href="https://perfectname.net/faq"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="faq.css"/>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-617508563"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-617508563');gtag('config','G-8LSS970N6C');</script>
+</head>
+<body class="faq-page">
+  <header class="faq-top">
+    <a class="logo" href="/">Perfect<span>Name</span></a>
+    <a class="faq-back" id="faq-back" href="/">← Back to PerfectName</a>
+  </header>
+
+  <main class="faq-main">
+    <h1 id="faq-title">Frequently asked questions</h1>
+    <p class="faq-intro" id="faq-intro"></p>
+
+    <section class="help-box" aria-labelledby="help-title">
+      <h2 id="help-title">Ask the help assistant</h2>
+      <div class="help-log" id="help-log" aria-live="polite"></div>
+      <form class="help-form" id="help-form" novalidate>
+        <label for="help-q" id="help-label">Your question</label>
+        <div class="help-row">
+          <input id="help-q" name="q" type="text" maxlength="300" autocomplete="off" required/>
+          <button type="submit" id="help-send">Ask</button>
+        </div>
+        <!-- Left empty by people; bots that fill every field get a polite canned reply. -->
+        <div class="help-hp" aria-hidden="true">
+          <label for="help-website">Website</label>
+          <input id="help-website" name="website" type="text" tabindex="-1" autocomplete="off"/>
+        </div>
+      </form>
+      <p class="help-note" id="help-note"></p>
+    </section>
+
+    <section class="faq-list" id="faq-list"></section>
+  </main>
+
+  <footer class="faq-foot">
+    <span>© 2026 PerfectName</span>
+    <a href="/privacy" data-i18n>Privacy</a>
+    <a href="/terms" data-i18n>Terms</a>
+    <a href="/contact" data-i18n>Contact</a>
+  </footer>
+
+  <script src="lang.js"></script>
+  <script src="faq-data.js"></script>
+  <script src="faq.js"></script>
+</body>
+</html>

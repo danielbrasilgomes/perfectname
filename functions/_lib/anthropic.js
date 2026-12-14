@@ -1,15 +1,17 @@
 // Thin wrapper around the official Anthropic SDK. The API key is read from
 // the environment by the SDK itself and never leaves the server.
 //
-// The model is fixed here, in code, so an old environment variable can never
-// silently downgrade it. Replies are constrained to a JSON schema
+// The models are fixed here, in code, so an old environment variable can
+// never silently change them: Sonnet for names, Haiku for the FAQ assistant. Replies are constrained to a JSON schema
 // (structured outputs), so the parser never has to guess where the JSON is.
-// If the model declines a request, the API retries it once on Anthropic's
-// recommended fallback model inside the same call (server-side fallbacks).
+// On Sonnet, if the model declines a request, the API retries it once on
+// Anthropic's recommended fallback model inside the same call (server-side
+// fallbacks). Haiku has no server-side fallback.
 const Anthropic = require('@anthropic-ai/sdk');
 const { HttpError } = require('./http');
 
 const MODEL = 'claude-sonnet-5-5';
+const HELP_MODEL = 'claude-haiku-5-5';
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 let client = null;
@@ -26,18 +28,22 @@ function getClient() {
  * effort: 'low' keeps chat replies fast; raise it only where quality needs it.
  * Provider errors become generic HTTP errors (details only in the log).
  */
-async function completeJson({ system, user, schema, maxTokens, effort = 'low' }) {
+async function completeJson({ model = MODEL, system, user, messages, schema, maxTokens, effort = 'low' }) {
+  const params = {
+    model,
+    max_tokens: maxTokens,
+    system,
+    messages: messages || [{ role: 'user', content: user }],
+    output_config: { effort, format: { type: 'json_schema', schema } },
+  };
   let response;
   try {
-    response = await getClient().beta.messages.create({
-      model: MODEL,
-      max_tokens: maxTokens,
-      betas: [FALLBACK_BETA],
-      fallbacks: 'default',
-      system,
-      messages: [{ role: 'user', content: user }],
-      output_config: { effort, format: { type: 'json_schema', schema } },
-    });
+    if (model === MODEL) {
+      response = await getClient().beta.messages.create(Object.assign(params, { betas: [FALLBACK_BETA], fallbacks: 'default' }));
+    } else {
+      // Short factual answers: no extended thinking, so replies stay fast.
+      response = await getClient().messages.create(Object.assign(params, { thinking: { type: 'disabled' } }));
+    }
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) {
       console.error('anthropic rate limited:', err.message);
@@ -62,4 +68,4 @@ async function completeJson({ system, user, schema, maxTokens, effort = 'low' })
   }
 }
 
-module.exports = { completeJson, MODEL };
+module.exports = { completeJson, MODEL, HELP_MODEL };

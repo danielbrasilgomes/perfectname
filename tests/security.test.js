@@ -105,6 +105,30 @@ test('domain check: official registries, three honest states, no guessing', asyn
   }
 });
 
+test('help assistant: bots get a canned 200, bad shapes are refused, FAQ ids match', async () => {
+  const help = require(fn('help-chat'));
+  const FAQ = require(path.join(__dirname, '..', 'public', 'faq-data.js'));
+  const call = (body) => help.handler({ httpMethod: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const q = [{ role: 'user', content: 'Is it free?' }];
+  // no API key in tests: any AI call would fail, so a 200 here proves none was made
+  for (const trap of [{ website: 'http://spam.example', elapsedMs: 9000 }, { website: '', elapsedMs: 100 }]) {
+    const res = await call(Object.assign({ lang: 'pt', messages: q }, trap));
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(JSON.parse(res.body).answer, FAQ.pt.ui.fallback);
+  }
+  const long = await call({ lang: 'en', messages: [{ role: 'user', content: 'x'.repeat(301) }], elapsedMs: 9000 });
+  assert.strictEqual(long.statusCode, 400);
+  const endsWithBot = await call({ lang: 'en', messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }], elapsedMs: 9000 });
+  assert.strictEqual(endsWithBot.statusCode, 400);
+  const many = [];
+  for (let i = 0; i < 7; i++) { many.push({ role: 'user', content: 'q' + i }); if (i < 6) many.push({ role: 'assistant', content: 'a' }); }
+  assert.strictEqual((await call({ lang: 'en', messages: many, elapsedMs: 9000 })).statusCode, 400);
+  const ids = (l) => FAQ[l].items.map((it) => it.id).join(',');
+  assert.strictEqual(ids('pt'), ids('en'));
+  assert.strictEqual(ids('es'), ids('en'));
+  assert.ok(/ONLY the FAQ/.test(help.systemPrompt('pt')) && /Brazilian Portuguese/.test(help.systemPrompt('pt')));
+});
+
 test('http helpers: constant-time compare, CORS allow-list, body size cap', () => {
   assert.ok(safeEqual('abc', 'abc'));
   assert.ok(!safeEqual('abc', 'abd'));
