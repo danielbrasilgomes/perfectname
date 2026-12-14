@@ -4,6 +4,7 @@
 const { withHandler, json, parseJsonBody } = require('./_lib/http');
 const { parseOr400 } = require('./_lib/validate');
 const rateLimit = require('./_lib/rateLimit');
+const logs = require('./_lib/logs');
 const { completeJson } = require('./_lib/anthropic');
 const { SCHEMAS, TOOLS, LANGS, buildFirstRequest, parseReply } = require('./_lib/naming');
 const { HttpError } = require('./_lib/http');
@@ -25,5 +26,6 @@ exports.handler = withHandler(['POST'], async (event) => {
   const { intro, names } = parseReply(body.tool, reply, answers);
   if (!names.length) throw new HttpError(502, 'Could not generate names right now. Please try again.');
 
+  await logs.count([['service', 'names:' + body.tool], ['service-lang', lang]]);
   return json(event, 200, { intro, names });
 });

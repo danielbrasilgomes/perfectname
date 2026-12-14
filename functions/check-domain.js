@@ -8,6 +8,7 @@
 // else (timeout, rate limit, outage) is reported as "unknown", never guessed.
 const { withHandler, json, HttpError } = require('./_lib/http');
 const rateLimit = require('./_lib/rateLimit');
+const logs = require('./_lib/logs');
 
 const REGISTRIES = {
   com: (d) => 'https://rdap.verisign.com/com/v1/domain/' + d,
@@ -50,6 +51,7 @@ exports.handler = withHandler(['GET'], async (event) => {
   await rateLimit.byIp(event, 'domain', 60, 600, true);
 
   const results = await Promise.all(tlds.map((t) => lookup(t, label)));
+  await logs.count(results.map((r) => ['service', 'domain:' + r.tld + ':' + r.status]));
   // A short shared cache spares the registries repeated lookups of the same
   // name; "unknown" answers are not cached.
   const cache = results.some((r) => r.status === 'unknown') ? 'no-store' : 'public, max-age=300';

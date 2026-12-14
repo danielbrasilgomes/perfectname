@@ -63,7 +63,9 @@ functions/              API (Netlify Functions)
   help-chat.js            assistente do FAQ (Claude Haiku 5.5), responde só com public/faq-data.js
   check-domain.js         .com / .com.br nos registros oficiais (RDAP: Verisign e Registro.br)
   check-username.js       disponibilidade de username (GitHub)
-  cleanup.js              limpeza agendada dos contadores de rate limit
+  cleanup.js              limpeza agendada (rate limit e registros antigos)
+netlify/edge-functions/ logger.js: registra visitas e acessos suspeitos no Supabase
+scripts/logs/           relatório e painel dos registros, só no seu computador (docs/LOGS.md)
 supabase/migrations/    esquema, RLS e funções SQL
 tests/                  testes de segurança (Node) e do banco (PGlite)
 docs/                   arquitetura, segurança e deploy

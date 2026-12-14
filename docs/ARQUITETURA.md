@@ -63,12 +63,18 @@ Uma função agendada (`cleanup`, de hora em hora) apaga contadores antigos de r
 | `profiles` | perfil da conta | só o servidor |
 | `conversations` | histórico do chat | o próprio usuário |
 | `rate_limits` | contadores de requisições | só o servidor |
+| `stats_hourly` | contadores de uso por hora | só o servidor |
+| `security_events` | acessos suspeitos, IP em hash, 30 dias | só o servidor |
 
 As tabelas `logo_jobs`, `logos`, `transactions` e `stripe_events` e as funções SQL de saldo vêm do antigo gerador de logos pago. O site não as usa mais; continuam no banco com RLS até serem removidas por uma migração.
 
 ## Domínios e parceiros
 
 `/api/check-domain` consulta os registros oficiais por RDAP: Verisign para .com e Registro.br para .com.br. A resposta tem três estados: livre, com dono ou "não deu para verificar" (timeout, limite ou falha do registro). Nada é adivinhado. Os botões de compra vêm de `public/partners.js`, o único lugar onde ficam os parceiros e os links de afiliado; parceiro sem link de afiliado não aparece. Sempre que há botão de parceiro, a tela mostra o aviso de comissão.
+
+## Registros
+
+Uso e tráfego suspeito vão para `stats_hourly` e `security_events`. Quem lê é o papel `logs_reader`, só leitura, usado pelo relatório e pelo painel no computador do dono. Detalhes em `docs/LOGS.md`.
 
 ## FAQ e assistente de ajuda
 

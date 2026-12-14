@@ -6,7 +6,8 @@
    - A migração pode ser rodada mais de uma vez.
    - Ela **apaga as políticas RLS existentes** de `profiles`, `logo_jobs`, `logos`, `conversations` e `transactions` e cria novas. Se você tiver criado políticas próprias para outras finalidades nessas tabelas, revise antes.
    - Faça um backup antes (Database → Backups).
-2. Authentication → URL Configuration: confira o Site URL (`https://perfectname.net`) e as Redirect URLs.
+2. Rode também `supabase/migrations/20261213000000_usage_and_security_logs.sql` (registros; ver `docs/LOGS.md`).
+3. Authentication → URL Configuration: confira o Site URL (`https://perfectname.net`) e as Redirect URLs.
 
 ## 2. Netlify
 

@@ -90,3 +90,31 @@ await db.exec(`reset role; set role anon; select set_config('request.jwt.claim.s
 ok(await tryq(`select * from profiles`) === 'denied', 'anonymous cannot read profiles');
 await db.exec(`reset role`);
 ok((await q(`select public from storage.buckets where id='logos-temp'`))[0].public === false, 'logos-temp bucket is private');
+
+// ── Usage and security logs ──
+await q(`select log_counts($1::jsonb)`, [JSON.stringify([{ kind: 'visit', key: '/' }, { kind: 'visit', key: '/' }, { kind: 'country', key: 'BR' }])]);
+await q(`select log_counts($1::jsonb)`, [JSON.stringify([{ kind: 'visit', key: '/' }])]);
+ok((await q(`select hits from stats_hourly where kind='visit' and key='/'`))[0].hits === 3, 'counters add up in the same hour');
+await q(`select log_counts($1::jsonb)`, [JSON.stringify(Array.from({ length: 50 }, () => ({ kind: 'flood', key: 'x' })))]);
+ok((await q(`select hits from stats_hourly where kind='flood'`))[0].hits === 20, 'at most 20 counters per call');
+for (let i = 0; i < 35; i++) await q(`select log_security('abc','probe',404,'GET','/wp-admin','curl','US')`);
+ok((await q(`select count(*)::int c from security_events where ip_hash='abc'`))[0].c === 30, 'detail capped at 30 per IP per hour');
+ok((await q(`select hits from stats_hourly where kind='security' and key='probe'`))[0].hits === 35, 'every security event still counted');
+ok((await q(`select hits from stats_hourly where kind='security-capped'`))[0].hits === 5, 'capped events counted apart');
+await q(`insert into security_events (at, ip_hash, kind) values (now() - interval '31 days', 'old', 'probe')`);
+await q(`select purge_logs()`);
+ok((await q(`select count(*)::int c from security_events where ip_hash='old'`))[0].c === 0, 'security detail older than 30 days purged');
+
+await db.exec(`set role anon`);
+ok(await tryq(`select * from stats_hourly`) === 'denied', 'anonymous cannot read counters');
+ok(await tryq(`select log_counts('[]'::jsonb)`) === 'denied', 'anonymous cannot write counters');
+await db.exec(`reset role; set role authenticated`);
+ok(await tryq(`select * from security_events`) === 'denied', 'signed-in users cannot read security events');
+ok(await tryq(`select log_security('a','b',1,'c','d','e','f')`) === 'denied', 'signed-in users cannot write security events');
+await db.exec(`reset role; set role logs_reader`);
+ok((await q(`select count(*)::int c from security_events`))[0].c === 30, 'reader sees security events');
+ok((await q(`select count(*)::int c from signups_per_day(30)`))[0].c >= 1, 'reader sees sign-up counts');
+ok(await tryq(`select * from profiles`) === 'denied', 'reader cannot read profiles (emails)');
+ok(await tryq(`delete from security_events`) === 'denied', 'reader cannot delete');
+ok(await tryq(`select log_counts('[]'::jsonb)`) === 'denied', 'reader cannot write');
+await db.exec(`reset role`);

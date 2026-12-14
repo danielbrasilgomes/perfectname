@@ -13,6 +13,7 @@
 const { z } = require('zod');
 const { withHandler, json, parseJsonBody, HttpError } = require('./_lib/http');
 const rateLimit = require('./_lib/rateLimit');
+const logs = require('./_lib/logs');
 const { completeJson, HELP_MODEL } = require('./_lib/anthropic');
 const FAQ = require('../public/faq-data.js');
 
@@ -69,6 +70,7 @@ exports.handler = withHandler(['POST'], async (event) => {
 
   // Bots: same 200 a person would get, a canned pointer to the FAQ, no AI call.
   if ((website && website.trim()) || (typeof elapsedMs === 'number' && elapsedMs < MIN_HUMAN_MS)) {
+    await logs.security(event, website && website.trim() ? 'honeypot' : 'too-fast');
     return json(event, 200, { answer: FAQ[lang].ui.fallback, faq: [] });
   }
 
@@ -95,6 +97,7 @@ exports.handler = withHandler(['POST'], async (event) => {
   const answer = cleanAnswer(reply && reply.answer);
   if (!answer) throw new HttpError(502, 'The assistant is unavailable right now.');
   const faq = Array.from(new Set((reply.faq || []).filter((id) => known.has(id)))).slice(0, 3);
+  await logs.count([['service', 'help'], ['service-lang', lang]]);
   return json(event, 200, { answer, faq });
 });
 
