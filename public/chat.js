@@ -316,9 +316,23 @@
       });
     });
   };
+  // Sign-out must finish before the page reloads: reloading at once cancels
+  // it and the saved session survives. If the server call fails (offline,
+  // expired token), the session is still removed from this browser.
   window.pnLogout = function () {
-    if (sb) sb.auth.signOut();
-    location.reload();
+    var btn = document.getElementById('logout-btn');
+    if (btn) btn.disabled = true;
+    function clearLocal() {
+      try {
+        Object.keys(localStorage).forEach(function (k) { if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); });
+        sessionStorage.removeItem('pn_chat_state');
+      } catch (e) { /* storage blocked: nothing saved there either */ }
+    }
+    initSupabase()
+      .then(function () { return sb.auth.signOut(); })
+      .then(function (r) { if (r && r.error) return sb.auth.signOut({ scope: 'local' }); })
+      .catch(function () { /* fall through to the local cleanup */ })
+      .then(function () { clearLocal(); location.reload(); });
   };
 
   // ── Thread rendering ──
