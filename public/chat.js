@@ -628,10 +628,11 @@
         extra = '<span class="nc-badge">' + escapeHtml(tr(item.gender)) + '</span><div class="nc-origin">' + escapeHtml(item.origin || '') + '</div>' + (item.trending ? '<span class="nc-trending">' + tr('🔥 Trending') + '</span>' : '');
       }
       if (showDomainCheck) {
-        var domLabel = escapeHtml(tr('See domains for {name}', { name: item.name }));
-        extra += '<button type="button" class="nc-domain-btn" title="' + domLabel + '" aria-label="' + domLabel + '">🌐</button>';
+        extra += '<button type="button" class="nc-domain-btn" aria-label="' + escapeHtml(tr('See domains for {name}', { name: item.name })) + '">🌐 ' + tr('Domain') + '</button>';
       }
-      card.innerHTML = '<span class="nc-copy">' + tr('Copy') + '</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div><div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>';
+      var domBtn = '';
+      if (showDomainCheck) { domBtn = extra; extra = ''; }
+      card.innerHTML = '<span class="nc-copy">' + tr('Copy') + '</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div><div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>' + domBtn;
       card.addEventListener('click', function () {
         navigator.clipboard.writeText(item.name);
         card.classList.add('copied');
@@ -671,7 +672,7 @@
     addBubble('assistant', wrap);
     // The panel shows the top name right away; the 🌐 on any card switches it.
     function showDomains(name, scroll) {
-      renderDomainPanel(domainPanel, name);
+      renderDomainPanel(domainPanel, name, res.names);
       if (scroll) domainPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (domainPanel) showDomains(res.names[0].name, false);
@@ -705,20 +706,79 @@
     });
   }
 
-  function renderDomainPanel(panel, name) {
+  var _dpSeq = 0;
+  // Strip a TLD the user may have typed: "meunome.com.br" -> "meunome".
+  function baseName(text) { return String(text || '').trim().replace(/\.(com\.br|com|net|org|br)\s*$/i, ''); }
+
+  // The panel lets the user pick any generated name, or type their own, and
+  // always ends in a partner search for exactly that domain.
+  function renderDomainPanel(panel, name, names) {
     if (!panel) return;
-    panel.dataset.name = name;
+    if (!panel._list) buildDomainPanel(panel, names || []);
+    var opt = Array.prototype.find.call(panel._select.options, function (o) { return o.value === name; });
+    panel._select.value = opt ? name : '';
+    if (opt) panel._input.value = '';
+    checkDomainsInto(panel, name);
+  }
+
+  function buildDomainPanel(panel, names) {
+    var id = 'dp' + (++_dpSeq);
     panel.innerHTML = '';
     var title = document.createElement('p');
     title.className = 'dp-title';
-    title.textContent = tr('Domains for {name}', { name: name });
+    title.textContent = tr('Check the domain of the name you like');
+    var pick = document.createElement('div');
+    pick.className = 'dp-pick';
+    var selWrap = document.createElement('div');
+    var selLab = document.createElement('label');
+    selLab.htmlFor = id + '-sel'; selLab.textContent = tr('Name');
+    var sel = document.createElement('select');
+    sel.id = id + '-sel';
+    names.forEach(function (n) { var o = document.createElement('option'); o.value = n.name; o.textContent = n.name; sel.appendChild(o); });
+    var other = document.createElement('option'); other.value = ''; other.textContent = tr('Another name…'); other.disabled = true; other.hidden = true;
+    sel.appendChild(other);
+    sel.addEventListener('change', function () { if (sel.value) { input.value = ''; checkDomainsInto(panel, sel.value); } });
+    selWrap.appendChild(selLab); selWrap.appendChild(sel);
+    var form = document.createElement('form');
+    var inLab = document.createElement('label');
+    inLab.htmlFor = id + '-in'; inLab.textContent = tr('Or type your own');
+    var row = document.createElement('div');
+    row.className = 'dp-own';
+    var input = document.createElement('input');
+    input.id = id + '-in'; input.type = 'text'; input.maxLength = 63; input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'off'); input.spellcheck = false;
+    input.placeholder = tr('e.g. mybrand');
+    var go = document.createElement('button');
+    go.type = 'submit'; go.textContent = tr('Check');
+    row.appendChild(input); row.appendChild(go);
+    form.appendChild(inLab); form.appendChild(row);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var typed = baseName(input.value);
+      if (typed.replace(/[^a-z0-9]/gi, '').length < 2) { input.focus(); return; }
+      sel.value = '';
+      checkDomainsInto(panel, typed);
+    });
+    pick.appendChild(selWrap); pick.appendChild(form);
     var list = document.createElement('ul');
     list.className = 'dp-list';
+    list.setAttribute('aria-live', 'polite');
+    var note = document.createElement('p');
+    note.className = 'dp-note';
+    note.hidden = true;
+    note.textContent = tr('Partner links: we may earn a commission, at no extra cost to you.');
+    panel.appendChild(title); panel.appendChild(pick); panel.appendChild(list); panel.appendChild(note);
+    panel._list = list; panel._select = sel; panel._input = input; panel._note = note;
+  }
+
+  function checkDomainsInto(panel, name) {
+    var list = panel._list;
+    panel.dataset.name = name;
+    list.innerHTML = '';
     var waiting = document.createElement('li');
     waiting.className = 'dp-row checking';
     waiting.textContent = tr('Checking with the official registries…');
     list.appendChild(waiting);
-    panel.appendChild(title); panel.appendChild(list);
 
     fetchDomains(name).then(function (results) {
       if (panel.dataset.name !== name) return; // the user picked another name meanwhile
@@ -736,30 +796,28 @@
           : r.status === 'taken' ? '✕ ' + tr('Already has an owner')
           : '? ' + tr('Could not check right now');
         li.appendChild(dom); li.appendChild(st);
-        if (r.status !== 'taken') {
-          var links = partnerLinks(r.tld, r.domain);
-          if (links.length) {
-            anyPartner = true;
-            var buy = document.createElement('span');
-            buy.className = 'dp-buy';
-            links.forEach(function (l) {
-              var a = document.createElement('a');
-              a.href = l.url; a.target = '_blank'; a.rel = 'sponsored noopener';
-              a.textContent = r.status === 'free' ? tr('Register at {partner}', { partner: l.name }) : tr('Check at {partner}', { partner: l.name });
-              a.setAttribute('aria-label', a.textContent + ': ' + r.domain + ' ' + tr('(opens in a new tab)'));
-              buy.appendChild(a);
-            });
-            li.appendChild(buy);
-          }
+        // Every state ends in a partner search for this exact domain: register
+        // it, check it there, or see the partner's alternatives when taken.
+        var links = partnerLinks(r.tld, r.domain);
+        if (links.length) {
+          anyPartner = true;
+          var buy = document.createElement('span');
+          buy.className = 'dp-buy';
+          links.forEach(function (l) {
+            var a = document.createElement('a');
+            a.href = l.url; a.target = '_blank'; a.rel = 'sponsored noopener';
+            a.textContent = r.status === 'free' ? tr('Register at {partner}', { partner: l.name })
+              : r.status === 'taken' ? tr('See alternatives at {partner}', { partner: l.name })
+              : tr('Check at {partner}', { partner: l.name });
+            if (r.status === 'taken') a.className = 'alt';
+            a.setAttribute('aria-label', a.textContent + ': ' + r.domain + ' ' + tr('(opens in a new tab)'));
+            buy.appendChild(a);
+          });
+          li.appendChild(buy);
         }
         list.appendChild(li);
       });
-      if (anyPartner) {
-        var note = document.createElement('p');
-        note.className = 'dp-note';
-        note.textContent = tr('Partner links: we may earn a commission, at no extra cost to you.');
-        panel.appendChild(note);
-      }
+      panel._note.hidden = !anyPartner;
     }).catch(function () {
       if (panel.dataset.name !== name) return;
       list.innerHTML = '';

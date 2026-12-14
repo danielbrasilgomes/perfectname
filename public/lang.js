@@ -136,8 +136,15 @@
 
       // ── steps & results ──
       // domain check
+      'Domain': 'Domínio',
+      'Check the domain of the name you like': 'Veja o domínio do nome que você gostou',
+      'Name': 'Nome',
+      'Another name…': 'Outro nome…',
+      'Or type your own': 'Ou digite o seu',
+      'e.g. mybrand': 'ex.: minhamarca',
+      'Check': 'Verificar',
+      'See alternatives at {partner}': 'Ver alternativas na {partner}',
       'See domains for {name}': 'Ver domínios de {name}',
-      'Domains for {name}': 'Domínios para {name}',
       'Checking with the official registries…': 'Consultando os registros oficiais…',
       'Available': 'Livre',
       'Already has an owner': 'Já tem dono',
@@ -190,8 +197,15 @@
     },
 
     es: {
+      'Domain': 'Dominio',
+      'Check the domain of the name you like': 'Revisa el dominio del nombre que te gustó',
+      'Name': 'Nombre',
+      'Another name…': 'Otro nombre…',
+      'Or type your own': 'O escribe el tuyo',
+      'e.g. mybrand': 'ej.: mimarca',
+      'Check': 'Verificar',
+      'See alternatives at {partner}': 'Ver alternativas en {partner}',
       'See domains for {name}': 'Ver dominios de {name}',
-      'Domains for {name}': 'Dominios para {name}',
       'Checking with the official registries…': 'Consultando los registros oficiales…',
       'Available': 'Libre',
       'Already has an owner': 'Ya tiene dueño',

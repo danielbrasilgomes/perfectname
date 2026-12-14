@@ -14,10 +14,11 @@ const REGISTRIES = {
   'com.br': (d) => 'https://rdap.registro.br/domain/' + d,
 };
 
-/** "Café da Vila!" -> "cafedavila" (letters and digits only, no accents). */
+/** "Café da Vila!" -> "cafedavila"; "minhamarca.com.br" -> "minhamarca". */
 function toLabel(name) {
   return String(name || '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .trim().replace(/\.(com\.br|com|net|org|br)$/i, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]/g, '')
     .slice(0, 63);
 }

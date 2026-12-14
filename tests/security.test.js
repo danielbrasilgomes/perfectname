@@ -80,6 +80,7 @@ test('reply schema is strict and the system prompt asks for the intro', () => {
 test('domain check: official registries, three honest states, no guessing', async () => {
   const mod = require(fn('check-domain'));
   assert.strictEqual(mod.toLabel('Café da Vila!'), 'cafedavila');
+  assert.strictEqual(mod.toLabel('MinhaMarca.com.br'), 'minhamarca');
   const realFetch = global.fetch;
   const asked = [];
   global.fetch = async (url) => {
