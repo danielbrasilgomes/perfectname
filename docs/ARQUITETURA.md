@@ -46,7 +46,7 @@ sequenceDiagram
   B->>F: "mais curtos" → chat-continue { answers, avoidNames, request }
 ```
 
-Na continuação, o servidor recebe as respostas e a lista de nomes já mostrados — não o histórico inteiro. O custo de cada nova mensagem fica constante, por mais longa que seja a conversa. As duas rotas usam o Claude Sonnet 5.5, definido no código (`functions/_lib/anthropic.js`). A resposta segue um esquema JSON (structured outputs) com uma frase de abertura (`intro`) e a lista de nomes. Nos nomes de bebê, o servidor descarta qualquer nome cujo gênero não bata com o pedido.
+Na continuação, o servidor recebe as respostas e a lista de nomes já mostrados — não o histórico inteiro. O custo de cada nova mensagem fica constante, por mais longa que seja a conversa. As duas rotas usam o Claude Sonnet 4.6, definido no código (`functions/_lib/anthropic.js`). A resposta segue um esquema JSON (structured outputs) com uma frase de abertura (`intro`) e a lista de nomes. Nos nomes de bebê, o servidor descarta qualquer nome cujo gênero não bata com o pedido.
 
 Uma função agendada (`cleanup`, de hora em hora) apaga contadores antigos de rate limit.
 

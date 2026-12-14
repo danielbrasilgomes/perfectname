@@ -2,17 +2,15 @@
 // the environment by the SDK itself and never leaves the server.
 //
 // The models are fixed here, in code, so an old environment variable can
-// never silently change them: Sonnet for names, Haiku for the FAQ assistant. Replies are constrained to a JSON schema
-// (structured outputs), so the parser never has to guess where the JSON is.
-// On Sonnet, if the model declines a request, the API retries it once on
-// Anthropic's recommended fallback model inside the same call (server-side
-// fallbacks). Haiku has no server-side fallback.
+// never silently change them: Sonnet 4.6 for names (its names read most like
+// real brands), Haiku 5.5 for the FAQ assistant. Replies are constrained to a
+// JSON schema (structured outputs), so the parser never has to guess where
+// the JSON is.
 const Anthropic = require('@anthropic-ai/sdk');
 const { HttpError } = require('./http');
 
-const MODEL = 'claude-sonnet-5-5';
+const MODEL = 'claude-sonnet-4-6';
 const HELP_MODEL = 'claude-haiku-5-5';
-const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 let client = null;
 function getClient() {
@@ -25,7 +23,7 @@ function getClient() {
 
 /**
  * Sends one request and returns the parsed JSON object the model produced.
- * effort: 'low' keeps chat replies fast; raise it only where quality needs it.
+ * effort applies to the Haiku 5.5 assistant only ('low' keeps replies fast).
  * Provider errors become generic HTTP errors (details only in the log).
  */
 async function completeJson({ model = MODEL, system, user, messages, schema, maxTokens, effort = 'low' }) {
@@ -34,16 +32,16 @@ async function completeJson({ model = MODEL, system, user, messages, schema, max
     max_tokens: maxTokens,
     system,
     messages: messages || [{ role: 'user', content: user }],
-    output_config: { effort, format: { type: 'json_schema', schema } },
+    output_config: { format: { type: 'json_schema', schema } },
   };
+  if (model === HELP_MODEL) {
+    // Short factual answers: no extended thinking, so replies stay fast.
+    params.thinking = { type: 'disabled' };
+    params.output_config.effort = effort;
+  }
   let response;
   try {
-    if (model === MODEL) {
-      response = await getClient().beta.messages.create(Object.assign(params, { betas: [FALLBACK_BETA], fallbacks: 'default' }));
-    } else {
-      // Short factual answers: no extended thinking, so replies stay fast.
-      response = await getClient().messages.create(Object.assign(params, { thinking: { type: 'disabled' } }));
-    }
+    response = await getClient().messages.create(params);
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) {
       console.error('anthropic rate limited:', err.message);
