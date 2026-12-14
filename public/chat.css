@@ -210,3 +210,9 @@ button,input,textarea,select{font-family:var(--body)}
 .dp-pick select:focus-visible,.dp-own input:focus-visible,.dp-own button:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
 .dp-buy a.alt{font-weight:500;color:var(--muted)}
 @media (max-width:560px){.dp-pick select,.dp-pick form,.dp-own input{width:100%;max-width:none}.dp-own input{flex:1}}
+
+/* iOS zooms into any text field under 16px when it gets focus, and the page
+   stays zoomed. On touch screens every field is at least 16px. */
+@media (hover:none) and (pointer:coarse){
+  input,textarea,select{font-size:16px!important}
+}

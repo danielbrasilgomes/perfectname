@@ -338,9 +338,21 @@
   // ── Thread rendering ──
   function thread() { return document.getElementById('chat-thread'); }
 
-  function scrollToEnd() {
+  // After a new message: a gentle scroll that brings it into view. A message
+  // taller than the screen (e.g. a list of names) is shown from its start, so
+  // it is read from the top instead of landing on its last line.
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function revealMessage(el) {
     var s = document.getElementById('chat-scroll');
-    if (s) s.scrollTop = s.scrollHeight;
+    if (!s || !el) return;
+    var behavior = reduceMotion ? 'auto' : 'smooth';
+    // Leave room for the floating brand bar on small screens.
+    var topGap = window.innerWidth <= 860 ? 76 : 16;
+    var elTop = el.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop;
+    var toEnd = s.scrollHeight - s.clientHeight;
+    var target = Math.min(toEnd, Math.max(0, elTop - topGap));
+    if (Math.abs(target - s.scrollTop) < 2) return;
+    s.scrollTo({ top: target, behavior: behavior });
   }
 
   function addBubble(role, node) {
@@ -351,7 +363,7 @@
     if (typeof node === 'string') bubble.innerHTML = node; else bubble.appendChild(node);
     wrap.appendChild(bubble);
     thread().appendChild(wrap);
-    scrollToEnd();
+    revealMessage(wrap);
     return bubble;
   }
 
