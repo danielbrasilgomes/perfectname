@@ -93,6 +93,8 @@ button,input,textarea,select{font-family:var(--body)}
 .step-go-btn{background:var(--grad);color:#fff;border:none;border-radius:12px;padding:10px 18px;font-size:.84rem;font-weight:700;cursor:pointer;white-space:nowrap;box-shadow:0 6px 16px rgba(79,70,229,.25);transition:transform .15s}
 .step-go-btn:hover{transform:translateY(-1px)}
 .step-skip-btn{display:block;margin-top:8px;background:none;border:none;color:var(--muted);font-size:.78rem;text-decoration:underline;cursor:pointer;padding:0}
+.step-back-btn{display:inline-block;margin-top:10px;margin-right:14px;background:none;border:none;color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;padding:0}
+.step-back-btn:hover{color:var(--ink)}.step-back-btn:disabled{display:none}
 
 /* Thinking indicator */
 .thinking{display:flex;gap:5px;padding:4px 0}
@@ -216,3 +218,12 @@ button,input,textarea,select{font-family:var(--body)}
 @media (hover:none) and (pointer:coarse){
   input,textarea,select{font-size:16px!important}
 }
+/* Business names: territory tag, ratings, progress text */
+.nc-territory{display:inline-block;font-size:.62rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--violet);background:rgba(124,58,237,.08);padding:2px 8px;border-radius:100px;margin-right:34px}
+.nc-rate{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.nc-rate button{font:inherit;font-size:.72rem;font-weight:600;padding:5px 9px;border-radius:100px;border:1px solid var(--mid);background:#fff;color:var(--ink);cursor:pointer;line-height:1.2}
+.nc-rate button.on{background:var(--violet);border-color:var(--violet);color:#fff}
+.nc-rate button:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.thinking-label{display:block;margin-top:6px;font-size:.82rem;color:var(--muted)}
+.nc-storefront{font-size:.78rem;font-weight:600;color:var(--ink);opacity:.75;margin-top:2px}
+

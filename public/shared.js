@@ -4,11 +4,20 @@
 // The browser only sends the user's answers. Prompts, validation, rate
 // limiting and output parsing all happen on the server
 // (functions/generate-names.js + functions/_lib/naming.js).
+// Names this browser has already been shown per tool (last 40). Sent with
+// each new request so a fresh start never repeats an earlier batch.
+function getSeen(tool) {
+  try { var v = JSON.parse(localStorage.getItem('pn_seen_' + tool) || '[]'); return Array.isArray(v) ? v.slice(-40) : []; } catch (e) { return []; }
+}
+function rememberSeen(tool, names) {
+  try { localStorage.setItem('pn_seen_' + tool, JSON.stringify(getSeen(tool).concat(names || []).slice(-40))); } catch (e) {}
+}
+
 async function callNames(tool, answers, lang) {
   var res = await fetch('/api/generate-names', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tool: tool, answers: answers, lang: lang })
+    body: JSON.stringify({ tool: tool, answers: answers, lang: lang, avoidNames: getSeen(tool) })
   });
   var data = {};
   try { data = await res.json(); } catch (e) {}

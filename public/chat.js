@@ -18,20 +18,19 @@
       intro: "Let's find the perfect name for your business. What does your business do?",
       steps: [
         { key: 'desc', type: 'text', question: 'What does your business do?', placeholder: 'e.g. handmade candles sold online, a legal consulting firm…', required: true },
-        { key: 'industry', type: 'pills', question: 'Which industry fits best?', optional: true, options: [
-          'Technology','E-commerce / Retail','Health & Wellness','Food & Beverage','Finance & Consulting',
-          'Beauty & Fashion','Education','Real Estate','Marketing & Agency','Creative & Design','Travel & Hospitality','Other'
+        { key: 'audience', type: 'text', question: 'Who is it for? Describe your ideal customer.', placeholder: 'e.g. women aged 25–45 who want to slow down after work', required: true },
+        { key: 'diff', type: 'text', question: 'What makes you different from competitors? (optional)', optional: true, placeholder: 'e.g. soy wax, scents inspired by places in Minas Gerais' },
+        { key: 'founders', type: 'text', question: 'Want to use your name, surname or a family name? (optional)', optional: true, placeholder: 'e.g. Almeida, Prado (common for law firms, clinics and family businesses)', maxlength: 80 },
+        { key: 'feelings', type: 'toggles', max: 3, question: 'What should the name make people feel? Pick up to 3.', options: [
+          { l: 'Calm', v: 'calm' }, { l: 'Warmth', v: 'warmth' }, { l: 'Sophistication', v: 'sophistication' }, { l: 'Trust', v: 'trust' },
+          { l: 'Fun', v: 'fun' }, { l: 'Boldness', v: 'boldness' }, { l: 'Nature', v: 'nature' }, { l: 'Innovation', v: 'innovation' },
+          { l: 'Tradition', v: 'tradition' }, { l: 'Freedom', v: 'freedom' }, { l: 'Exclusivity', v: 'exclusivity' }, { l: 'Energy', v: 'energy' }
         ]},
-        { key: 'style', type: 'pills', question: 'What name style do you like?', options: [
-          { l: 'Mixed styles', v: 'mixed' }, { l: 'Single word', v: 'single word' },
-          { l: 'Two words combined', v: 'two words combined' }, { l: 'Invented word', v: 'invented word' },
-          { l: '.com-friendly suffix', v: '.com-friendly suffix' }
+        { key: 'sound', type: 'pills', question: 'How should the name sound?', options: [
+          { l: 'In my language', v: 'native' }, { l: 'In English', v: 'english' },
+          { l: 'Invented word', v: 'invented' }, { l: "Doesn't matter", v: 'any' }
         ]},
-        { key: 'tone', type: 'pills', question: 'What brand tone are you going for?', options: [
-          { l: 'Professional', v: 'professional' }, { l: 'Playful', v: 'playful' }, { l: 'Bold', v: 'bold & edgy' },
-          { l: 'Minimal', v: 'minimal & elegant' }, { l: 'Trustworthy', v: 'trustworthy' },
-          { l: 'Innovative', v: 'innovative' }, { l: 'Warm', v: 'warm & friendly' }
-        ]}
+        { key: 'notes', type: 'text', question: 'Anything else? Brands you admire, words to use or avoid (optional)', optional: true, placeholder: 'e.g. I like Nubank and Havaianas; avoid "studio"', maxlength: 200 }
       ],
       // Prompt is built on the server (functions/_lib/naming.js).
       run: function (a, lang) {
@@ -425,6 +424,12 @@
     state.stepIndex = -1;
     state.answers = {};
     state.signupInviteShown = false;
+    // Every tool pick starts a fresh conversation: nothing from an earlier
+    // brief (answers, names shown, saved record) carries over.
+    state.messages = [];
+    state.chatMode = false; state.chatAnswers = null; state.chatAvoid = [];
+    state.stepTrail = []; state.ratings = {};
+    currentConversationId = null;
     addUserText(t.icon + ' ' + t.label);
     var intro = document.createElement('p');
     intro.textContent = t.intro;
@@ -504,6 +509,7 @@
         lab.innerHTML = '<input type="checkbox" ' + (opt.on ? 'checked' : '') + '/> ' + opt.l;
         var input = lab.querySelector('input');
         input.addEventListener('change', function () {
+          if (input.checked && step.max && Object.keys(picked).length >= step.max) { input.checked = false; return; }
           if (input.checked) picked[opt.v] = true; else delete picked[opt.v];
           lab.classList.toggle('on', input.checked);
         });
@@ -514,7 +520,7 @@
       goBtn.addEventListener('click', function () {
         var keys = Object.keys(picked);
         var labels = step.options.filter(function (o) { return picked[o.v]; }).map(function (o) { return o.l; });
-        answerStep(step, keys, labels.join(', ') || tr('default'));
+        answerStep(step, keys, labels.join(', ') || (step.max ? tr('(skipped)') : tr('default')));
       });
       box.appendChild(togWrap); box.appendChild(goBtn);
     } else { // text
@@ -538,8 +544,33 @@
       if (step.optional && !step.required) box.appendChild(skipBtn(step));
     }
 
-    addBubble('assistant', box);
+    // Back: undo the previous answer before anything is generated. On the
+    // first question it returns to the tool picker.
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'step-back-btn'; back.textContent = tr('← Back');
+    back.addEventListener('click', goBack);
+    box.appendChild(back);
+
+    var bubble = addBubble('assistant', box);
     state.activeStepBubble = box;
+    state.stepTrail = state.stepTrail || [];
+    state.stepTrail[state.stepIndex] = { q: bubble.parentNode };
+  }
+
+  function goBack() {
+    var t = currentTool();
+    var i = state.stepIndex;
+    if (!t || i < 0) return;
+    if (i === 0) { window.PN_newChat(); return; }
+    var trail = state.stepTrail || [];
+    var prev = trail[i - 1] || {};
+    [trail[i] && trail[i].q, prev.q, prev.a].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+    delete state.answers[t.steps[i - 1].key];
+    // drop the undone answer from the saved transcript
+    for (var k = state.messages.length - 1; k >= 0; k--) { if (state.messages[k].role === 'user') { state.messages.splice(k, 1); break; } }
+    trail.length = i - 1;
+    state.stepIndex = i - 2;
+    nextStep();
   }
 
   function skipBtn(step) {
@@ -554,6 +585,8 @@
     // freeze the step UI so it can't be re-answered
     if (state.activeStepBubble) state.activeStepBubble.querySelectorAll('button, input, textarea').forEach(function (el) { el.disabled = true; });
     addUserText(label);
+    var answers = thread().querySelectorAll('.msg.user');
+    if (state.stepTrail && state.stepTrail[state.stepIndex]) state.stepTrail[state.stepIndex].a = answers[answers.length - 1];
     var empty = value === '' || (Array.isArray(value) && !value.length);
     nextStep(pickReaction(empty ? 'skip' : (step.type === 'text' ? 'text' : 'pick')));
   }
@@ -581,6 +614,7 @@
         state.chatMode = true;
         state.chatAnswers = Object.assign({}, state.answers);
         state.chatAvoid = (res.names || []).map(function (n) { return n.name; });
+        rememberSeen(state.toolId, state.chatAvoid);
         var composerEl = document.getElementById('composer-input');
         if (composerEl) composerEl.placeholder = tr('Ask for more, a different style, shorter ones…');
         // The password tool is 100% local: its result is never saved to the
@@ -596,10 +630,27 @@
   }
   window.PN_retryTool = function () { state.stepIndex = currentTool().steps.length; runGeneration(); };
 
+  // Business names take two AI steps (~15 s): say what is happening so the
+  // wait reads as work being done, not as a frozen chat.
+  var PROGRESS = ['Understanding your business…', 'Exploring directions for the name…', 'Brainstorming candidates…', 'Picking the strongest ones…'];
   function thinkingNode() {
+    var wrap = document.createElement('div');
     var d = document.createElement('div');
     d.className = 'thinking'; d.innerHTML = '<span></span><span></span><span></span>';
-    return d;
+    wrap.appendChild(d);
+    if (state.toolId === 'business') {
+      var label = document.createElement('span');
+      label.className = 'thinking-label';
+      label.textContent = tr(PROGRESS[0]);
+      wrap.appendChild(label);
+      var k = 0;
+      var timer = setInterval(function () {
+        if (!wrap.isConnected) { clearInterval(timer); return; }
+        k = Math.min(k + 1, PROGRESS.length - 1);
+        label.textContent = tr(PROGRESS[k]);
+      }, 4000);
+    }
+    return wrap;
   }
 
   function renderResult(res) {
@@ -644,14 +695,35 @@
       }
       var domBtn = '';
       if (showDomainCheck) { domBtn = extra; extra = ''; }
-      card.innerHTML = '<span class="nc-copy">' + tr('Copy') + '</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div><div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>' + domBtn;
+      if (item.territory) extra = '<span class="nc-territory">' + escapeHtml(item.territory) + '</span>' + extra;
+      // "[Sobrenome] Advogados": a structure to fill in, not a name to rate or register.
+      var isTemplate = /\[/.test(item.name);
+      if (isTemplate) domBtn = '';
+      var rateRow = state.toolId === 'business' && !isTemplate
+        ? '<div class="nc-rate" role="group" aria-label="' + escapeHtml(tr('Rate {name}', { name: item.name })) + '">'
+          + RATES.map(function (r) { return '<button type="button" data-rate="' + r.v + '" aria-pressed="false" title="' + escapeHtml(tr(r.l)) + '">' + r.icon + ' <span>' + tr(r.l) + '</span></button>'; }).join('')
+          + '</div>'
+        : '';
+      card.innerHTML = '<span class="nc-copy">' + tr('Copy') + '</span>' + extra + '<div class="nc-name">' + escapeHtml(item.name) + '</div>' + (item.storefront ? '<div class="nc-storefront">' + escapeHtml(tr('On the sign: {name}', { name: item.storefront })) + '</div>' : '') + '<div class="nc-hint">' + escapeHtml(item.hint || item.meaning || '') + '</div>' + domBtn + rateRow;
+      card.querySelectorAll('.nc-rate button').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var v = b.getAttribute('data-rate');
+          state.ratings = state.ratings || {};
+          if (state.ratings[item.name] === v) delete state.ratings[item.name]; else state.ratings[item.name] = v;
+          card.querySelectorAll('.nc-rate button').forEach(function (o) {
+            var on = state.ratings[item.name] === o.getAttribute('data-rate');
+            o.classList.toggle('on', on); o.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        });
+      });
       card.addEventListener('click', function () {
         navigator.clipboard.writeText(item.name);
         card.classList.add('copied');
         card.querySelector('.nc-copy').textContent = tr('Copied!');
         setTimeout(function () { card.classList.remove('copied'); card.querySelector('.nc-copy').textContent = tr('Copy'); }, 1500);
       });
-      if (showDomainCheck) {
+      if (showDomainCheck && !isTemplate) {
         card.querySelector('.nc-domain-btn').addEventListener('click', function (e) {
           e.stopPropagation();
           showDomains(item.name, true);
@@ -860,10 +932,21 @@
     box.querySelector('.si-dismiss').addEventListener('click', function () { box.remove(); });
     addBubble('assistant', box);
   }
+  // Good / OK / Bad on each business name. Sent with every follow-up so the
+  // next batch learns from what the client liked and disliked.
+  var RATES = [{ v: 'good', l: 'Good', icon: '👍' }, { v: 'ok', l: 'OK', icon: '😐' }, { v: 'bad', l: 'Bad', icon: '👎' }];
+  function ratingLists() {
+    var out = { good: [], ok: [], bad: [] };
+    Object.keys(state.ratings || {}).forEach(function (name) { var v = state.ratings[name]; if (out[v]) out[v].push(name); });
+    return out;
+  }
+
   window.PN_newChat = function () {
+    state.ratings = {};
     state.toolId = null; state.stepIndex = -1; state.answers = {}; state.messages = [];
     state.chatMode = false; state.chatAnswers = null; state.chatAvoid = [];
-    state.signupInviteShown = false;
+    state.signupInviteShown = false; state.stepTrail = [];
+    currentConversationId = null; // a new chat never overwrites the previous one
     renderWelcome();
   };
 
@@ -877,14 +960,23 @@
       var thinking = addBubble('assistant', thinkingNode());
       fetch('/api/chat-continue', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tool: toolId, answers: state.chatAnswers || {}, avoidNames: state.chatAvoid, request: text, lang: LANG })
+        body: JSON.stringify({ tool: toolId, answers: state.chatAnswers || {}, avoidNames: state.chatAvoid, request: text, lang: LANG, ratings: ratingLists() })
       }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status); return d; }); })
         .then(function (data) {
           thinking.parentNode.remove();
           var names = data.names;
           if (!names || !names.length) throw new Error('No names returned');
           var kind = toolId === 'baby' ? 'baby-names' : 'names';
-          state.chatAvoid = state.chatAvoid.concat(names.map(function (n) { return n.name; })).slice(-60);
+          var shown = names.map(function (n) { return n.name; });
+          // The message described a different business / gender: the
+          // conversation now follows the new brief, so later chips
+          // ("shorter ones"…) refine the new one, not the old one.
+          if (data.brief && state.chatAnswers) {
+            Object.assign(state.chatAnswers, data.brief);
+            state.chatAvoid = [];
+          }
+          state.chatAvoid = state.chatAvoid.concat(shown).slice(-60);
+          rememberSeen(toolId, shown);
           renderResult({ kind: kind, names: names, intro: data.intro || '' });
           saveConversation();
         })
